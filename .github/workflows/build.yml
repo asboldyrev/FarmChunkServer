@@ -1,0 +1,26 @@
+name: Build FarmChunkServer
+on:
+  push:
+    branches: [main, experimental/nuget-build]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet restore src/FarmChunkServer.csproj --configfile src/NuGet.Config
+      - run: dotnet build src/FarmChunkServer.csproj --configuration Release --no-restore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FarmChunkServer-experimental
+          path: |
+            src/bin/Release/net462/FarmChunkServer.dll
+            LICENSE
+            THIRD-PARTY-NOTICES.md
+          if-no-files-found: error
