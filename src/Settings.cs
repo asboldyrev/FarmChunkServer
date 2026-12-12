@@ -53,8 +53,7 @@ namespace QuanChunkLoader
         internal static ConfigEntry<bool> SuppressUnreadableNavMesh;
 
         private static ConfigDescription Enforced(string text, AcceptableValueBase values = null) =>
-            new ConfigDescription(text + " Synced from the server; admins only.", values,
-                new ConfigurationManagerAttributes { IsAdminOnly = true });
+            new ConfigDescription(text + " Dedicated server configuration.", values);
 
         internal static void Bind(ConfigFile config)
         {
