@@ -7,11 +7,12 @@ using UnityEngine.Rendering;
 
 namespace FarmChunkClient
 {
-    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.1.0")]
+    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.1.1")]
     public sealed class ZoneOverlay : BaseUnityPlugin
     {
         private enum Display { Ground, Walls, Corners }
-        private ConfigEntry<KeyboardShortcut> toggle, cycle, grid;
+        private ConfigEntry<KeyboardShortcut> toggle, cycle, grid, panelKey;
+        private ZonePanel panel;
         private ConfigEntry<Display> mode;
         private ConfigEntry<int> radius;
         private ConfigEntry<float> height, width;
@@ -38,7 +39,9 @@ namespace FarmChunkClient
             width = Config.Bind("Display", "Line width", 0.13f, new ConfigDescription("World-space line width in metres.", new AcceptableValueRange<float>(0.03f, 0.5f)));
             coordinates = Config.Bind("Display", "Show coordinates", true);
             color = Config.Bind("Display", "Color", new Color(0.25f, 1f, 0.65f, 0.9f));
-            Logger.LogInfo("FarmChunkClient 0.1.0 loaded. F6 boundaries, F7 display, F8 grid.");
+            panelKey = Config.Bind("Keys", "Cycle panel", new KeyboardShortcut(KeyCode.F9), "Switch Compact and ZoneScouter panels.");
+            panel = new ZonePanel(Config, Logger);
+            Logger.LogInfo("FarmChunkClient 0.1.1 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
         }
 
         private void Update()
@@ -52,6 +55,7 @@ namespace FarmChunkClient
             if (toggle.Value.IsDown()) { visible = !visible; next = 0f; }
             if (cycle.Value.IsDown() && visible) { mode.Value = (Display)(((int)mode.Value + 1) % 3); next = 0f; }
             if (grid.Value.IsDown() && visible) { radius.Value = (radius.Value + 1) % 3; next = 0f; }
+            if (panelKey.Value.IsDown()) panel.Cycle();
             if (!visible || failed) { Hide(); return; }
             try
             {
@@ -59,6 +63,7 @@ namespace FarmChunkClient
                 var zone = ZoneSystem.GetZone(pos);
                 if (!zone.Equals(current)) next = 0f;
                 current = zone;
+                panel.Update(player, zone, radius.Value, mode.Value.ToString());
                 var center = ZoneSystem.GetZonePos(zone);
                 label = $"Zone {zone.x}, {zone.y} | {mode.Value} | {radius.Value * 2 + 1}x{radius.Value * 2 + 1}\nW {pos.x - center.x + 32f:0.0} m   E {center.x + 32f - pos.x:0.0} m   S {pos.z - center.z + 32f:0.0} m   N {center.z + 32f - pos.z:0.0} m";
                 if (Time.unscaledTime < next) return;
@@ -68,7 +73,7 @@ namespace FarmChunkClient
             catch (Exception ex) { failed = true; Hide(); Logger.LogError(ex); }
         }
 
-        private void Hide() { if (root != null) root.SetActive(false); next = 0f; label = ""; }
+        private void Hide() { if (root != null) root.SetActive(false); next = 0f; label = ""; panel?.Reset(); }
 
         private void EnsureRoot()
         {
@@ -168,7 +173,7 @@ namespace FarmChunkClient
         private void OnGUI()
         {
             if (!visible || failed || !coordinates.Value || string.IsNullOrEmpty(label) || Player.m_localPlayer == null) return;
-            GUI.Box(new Rect(12, Screen.height-100, 430, 52), label);
+            panel?.Draw();
         }
 
         private void OnDestroy()

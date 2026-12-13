@@ -1,6 +1,9 @@
-# FarmChunkClient 0.1.0 (experimental)
+# FarmChunkClient 0.1.1 (experimental)
 Standalone local BepInEx 5 plugin. No server plugin or custom prefabs, no RPCs, no changes to world saves.
 Install FarmChunkClient.dll into the local game's BepInEx/plugins/FarmChunkClient directory. Disable ZoneScouter before testing.
 F6 toggles overlay (off at startup), F7 cycles terrain lines / wall outlines / corner posts, F8 cycles 1x1 / 3x3 / 5x5. Current zone edges brighter. Coordinates and distances to edges shown on screen. Settings in BepInEx/config/local.valheim.farmchunkclient.cfg.
 Uses ZoneSystem coordinates and terrain height queries. Missing terrain samples are skipped rather than drawn at incorrect heights. Visuals are pooled and refreshed once per second or when moving between zones. No colliders.
 Wall mode draws outlines, not filled transparent walls. No minimap or F2 integration yet. Build success does not establish runtime compatibility; test on the current client.
+
+## Panels (0.1.1)
+F9 switches Compact / ZoneScouter. Both are top-centred. Compact shows north-up sector diagram, player facing and distances to edges. ZoneScouter shows X/Y/Z, sector and locally known ZDO counts with a 1x1, 3x3 or 5x5 grid matching F8. X increases down rows, Z across columns as in the supplied reference. Counts are refreshed once per second only when enabled in ZoneScouter style; they are client-side counts, not authoritative server totals. A zero is zero known objects, not proof the sector is empty. A dash means counts unavailable. Panel settings: Style, Scale, Background opacity, Top offset, Show sector grid, Show ZDO counts, Highlight nearest edge, Show display mode. Existing Display/Show coordinates controls panel visibility. No server changes, no RPCs.
