@@ -1,3 +1,10 @@
+# 0.1.3 experimental
+- Enable only surtling geysers alongside greydwarf nests in SPAWNER zones.
+- Cache sign IDs with periodic reconciliation.
+- Add configurable periodic summaries and per-zone prefab object counts.
+- Remove unused config bindings; disable drop protection by default for new configs.
+- Preserve 0.1.2 branch for rollback.
+
 # Changelog
 
 ## 0.1.2 (experimental)

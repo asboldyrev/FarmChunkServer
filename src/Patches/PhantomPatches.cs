@@ -22,10 +22,6 @@ namespace QuanChunkLoader.Patches
         [ThreadStatic] internal static bool Triggered; // a phantom made its range check pass this update
         [ThreadStatic] internal static float SpawnAreaRange; // the spawner area being updated, else 0
 
-        private static readonly char[] Comma = { ',' };
-        private static string _listText;
-        private static HashSet<string> _list = new HashSet<string>();
-
         internal static bool Enter(bool kindAllowed)
         {
             Allowed = kindAllowed && ServerLoader.Running && Phantoms.AnyActive;
@@ -66,20 +62,7 @@ namespace QuanChunkLoader.Patches
             return !ServerLoader.PlayerNear(position);
         }
 
-        internal static bool CreatureSpawnerAllowed(CreatureSpawner spawner)
-        {
-            var text = Settings.PhantomCreatureSpawners.Value ?? "";
-            if (text != _listText)
-            {
-                _listText = text;
-                _list = new HashSet<string>();
-                foreach (var name in text.Split(Comma, StringSplitOptions.RemoveEmptyEntries))
-                {
-                    _list.Add(name.Trim());
-                }
-            }
-            return _list.Contains(Utils.GetPrefabName(spawner.gameObject));
-        }
+
     }
 
     [HarmonyPatch(typeof(CreatureSpawner), "UpdateSpawner")]
@@ -87,7 +70,7 @@ namespace QuanChunkLoader.Patches
     {
         private static bool Prefix(CreatureSpawner __instance)
         {
-            PhantomContext.Enter(false);
+            PhantomContext.Enter(FarmSigns.AllowsSurtling(__instance));
             return !PhantomContext.ServerSkips(__instance.transform.position, __instance.m_triggerDistance);
         }
 
@@ -103,7 +86,7 @@ namespace QuanChunkLoader.Patches
     {
         private static bool Prefix(SpawnArea __instance)
         {
-            if (PhantomContext.Enter(Settings.PhantomSpawnAreas.Value && FarmSigns.AllowsNest(__instance)))
+            if (PhantomContext.Enter(FarmSigns.AllowsNest(__instance)))
             {
                 PhantomContext.SpawnAreaRange = __instance.m_triggerDistance;
             }

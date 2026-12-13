@@ -16,7 +16,7 @@ namespace QuanChunkLoader
         private static string _fileDay;
         private static StreamWriter _file;
 
-        private static string Folder => Path.Combine(Paths.BepInExRootPath, "QuanChunkLoaderLogs");
+        private static string Folder => Path.Combine(Paths.BepInExRootPath, "FarmChunkServerLogs");
 
         internal static bool DebugOn => Settings.Detail.Value >= LogDetail.Debug;
         internal static bool TraceOn => Settings.Detail.Value >= LogDetail.Trace;
@@ -61,7 +61,7 @@ namespace QuanChunkLoader
                 {
                     _file?.Dispose();
                     Directory.CreateDirectory(Folder);
-                    _file = new StreamWriter(Path.Combine(Folder, $"QuanChunkLoader-{day}.log"), true);
+                    _file = new StreamWriter(Path.Combine(Folder, $"FarmChunkServer-{day}.log"), true);
                     _fileDay = day;
                     PruneOldFiles(now);
                 }
@@ -98,9 +98,9 @@ namespace QuanChunkLoader
         private static void PruneOldFiles(DateTime now)
         {
             var cutoff = now.Date.AddDays(-Settings.DaysToKeep.Value);
-            foreach (var path in Directory.GetFiles(Folder, "QuanChunkLoader-*.log"))
+            foreach (var path in Directory.GetFiles(Folder, "FarmChunkServer-*.log"))
             {
-                var name = Path.GetFileNameWithoutExtension(path).Substring("QuanChunkLoader-".Length);
+                var name = Path.GetFileNameWithoutExtension(path).Substring("FarmChunkServer-".Length);
                 if (DateTime.TryParse(name, out var date) && date < cutoff)
                 {
                     File.Delete(path);

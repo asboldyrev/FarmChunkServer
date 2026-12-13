@@ -19,7 +19,7 @@ namespace QuanChunkLoader.Core
         private const float CreateInterval = 0.1f;
         private const int CreatePerTick = 20;
         private const float OwnershipInterval = 2f;
-        private const float SummaryInterval = 300f;
+        private static float SummaryInterval => Settings.SummaryIntervalSeconds.Value;
         private const int LargeChange = 20;
 
         /// <summary>True while this machine is the server and the loader has started for the current world.</summary>
@@ -136,7 +136,7 @@ namespace QuanChunkLoader.Core
             TameWatch.Reset();
             DebugWatch.Reset();
             _recreatedNames.Clear();
-            _summaryTimer = SummaryInterval - 30f; // first summary half a minute after start
+            _summaryTimer = Mathf.Max(0f, SummaryInterval - 30f); // first summary half a minute after start
             Observers.ServerStart();
         }
 
@@ -339,7 +339,9 @@ namespace QuanChunkLoader.Core
             var distantCategories = new Tally();
             var released = new Tally();        // tames or creatures held by a far player: released to nobody
 
-            var owners = summary ? new Tally() : null;
+            var report = summary && Settings.Summary.Value != SummaryLevel.Minimal;
+            var detailed = report && Settings.Summary.Value == SummaryLevel.Detailed;
+            var owners = report ? new Tally() : null;
             int objects = 0, instantiated = 0, tamesPaused = 0, wildPaused = 0;
 
             _thisPass.Clear();
@@ -347,6 +349,8 @@ namespace QuanChunkLoader.Core
             foreach (var zone in Observers.Forced)
             {
                 FindZoneObjects(zone);
+                var zoneCounts = detailed ? new Tally() : null;
+                int zoneTotal = 0, zoneOwned = 0, zoneInstances = 0;
                 foreach (var zdo in _zoneObjects)
                 {
                     if (!zdo.Persistent)
@@ -432,7 +436,18 @@ namespace QuanChunkLoader.Core
 
                     _thisPass[id] = new Seen { Owner = owner, Category = hadBefore ? before.Category : ObjectKinds.Category(zdo) };
 
-                    if (summary)
+                    if (detailed)
+                    {
+                        zoneTotal++;
+                        if (owner == session) zoneOwned++;
+                        if (ZNetScene.instance.FindInstance(zdo) != null) zoneInstances++;
+                        if (kind == Kind.Creature || kind == Kind.Item)
+                        {
+                            var prefab = ZNetScene.instance.GetPrefab(zdo.GetPrefab());
+                            zoneCounts.Add((kind == Kind.Item ? "item " : ObjectKinds.IsTame(zdo) ? "tame " : "wild ") + (prefab != null ? prefab.name : zdo.GetPrefab().ToString()));
+                        }
+                    }
+                    if (report)
                     {
                         objects++;
                         owners.Add(Observers.PlayerName(owner));
@@ -448,6 +463,8 @@ namespace QuanChunkLoader.Core
                         }
                     }
                 }
+                if (detailed)
+                    Log.Info($"Zone {zone.x},{zone.y} [{FarmSigns.ModeName(zone)}]: {zoneTotal} objects, {zoneOwned} server-owned, {zoneInstances} instantiated; prefab object counts: {zoneCounts}");
             }
 
             Stations.Clear();
@@ -485,11 +502,11 @@ namespace QuanChunkLoader.Core
             Log.Trace($"Ownership pass: {_lastPass.Count} objects in {Observers.Forced.Count} zones, {watch.Elapsed.TotalMilliseconds:0.0} ms.");
 
             var heldBack = summary ? RadiationPause.TakeHeldBack() : 0;
-            if (summary && Observers.Forced.Count > 0)
+            if (report && Observers.Forced.Count > 0)
             {
                 var active = FarmSigns.Count;
                 Log.Info($"Summary: {Observers.Forced.Count} zone(s) loaded by {active} observer(s); {objects} objects, " +
-                         $"owners: {owners}; {instantiated} running on the server; " +
+                         $"owners: {owners}; {instantiated} instantiated on the server; " +
                          $"{tamesPaused} tame(s) and {wildPaused} wild creature(s) paused" +
                          (heldBack > 0 ? $"; {heldBack} Eitr radiation bolt(s) held back." : "."));
                 TameWatch.Summary();

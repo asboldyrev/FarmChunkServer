@@ -16,7 +16,7 @@ namespace QuanChunkLoader.Core
     /// </summary>
     internal static class SpawnerReference
     {
-        internal const string FileName = "quandru.QuanChunkLoader.spawners.txt";
+        internal const string FileName = "local.valheim.farmchunkserver.spawners.txt";
 
         internal static void Write()
         {
@@ -27,16 +27,15 @@ namespace QuanChunkLoader.Core
                 {
                     return;
                 }
-                var allowed = (Settings.PhantomCreatureSpawners.Value ?? "")
-                    .Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
+                var allowed = new[] { "Spawner_imp_respawn" };
 
                 var text = new StringBuilder();
-                text.AppendLine("Quan's Chunk Loader: every creature spawner in this game, for the Phantom Spawner.");
+                text.AppendLine("FarmChunkServer: creature spawner reference (only surtling geysers are allowed remotely).");
                 text.AppendLine("Written by the mod each time the game starts; edits to this file are overwritten.");
                 text.AppendLine();
-                text.AppendLine("Creature spawners: copy names into \"Creature spawners\" (section 4 - Phantom spawner),");
-                text.AppendLine("comma-separated. Anything added runs its monsters on the server while nobody is near,");
-                text.AppendLine("and they can attack the base. [in use] marks names already in your list.");
+                
+                
+                text.AppendLine("[in use] marks the supported creature spawner.");
                 text.AppendLine("Spawners added by other mods are listed too.");
                 text.AppendLine();
                 text.AppendLine("Name | Spawns | Respawn (world minutes) | Trigger range (m)");

@@ -141,7 +141,7 @@ namespace QuanChunkLoader.Core
                 Log.Debug($"  Station {prefab.name}: max input {smelter.m_maxOre}, {fuel}, {smelter.m_secPerProduct} s per product, " +
                           $"stacks output {smelter.m_spawnStack}, needs roof {smelter.m_requiresRoof}; [{conversions}]");
             }
-            Log.Debug("Spawners: see the reference list next to the config (quandru.QuanChunkLoader.spawners.txt).");
+            Log.Debug("Spawners: see the reference list next to the config (local.valheim.farmchunkserver.spawners.txt).");
         }
 
         // ---- Players ----------------------------------------------------------------------------------------

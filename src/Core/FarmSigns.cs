@@ -18,6 +18,10 @@ namespace QuanChunkLoader.Core
         private static float _next;
         private static string _lastError;
         private static int _lastIgnored;
+        private static readonly HashSet<ZDOID> SignIds = new HashSet<ZDOID>();
+        private static readonly Dictionary<int, bool> SignPrefabs = new Dictionary<int, bool>();
+        private static float _nextReconcile;
+        private static bool _reconciled;
 
         internal static void Bind(ConfigFile config)
         {
@@ -28,6 +32,7 @@ namespace QuanChunkLoader.Core
         internal static void Reset()
         {
             _modes.Clear(); _phantoms.Clear(); _next = 0; _lastError = null; _lastIgnored = 0;
+            SignIds.Clear(); SignPrefabs.Clear(); _nextReconcile = 0; _reconciled = false;
         }
 
         private static Mode ReadMode(string text)
@@ -53,20 +58,20 @@ namespace QuanChunkLoader.Core
                 var positions = new Dictionary<Vector2s, List<Vector3>>();
                 if (_enabled.Value)
                 {
-                    // Read saved ZDOs, including unloaded zones. No zone activation is
-                    // needed for discovery. Cache prefab classification for this pass.
-                    var signPrefabs = new Dictionary<int, bool>();
-                    foreach (var zdo in GameAccess.ObjectsById(ZDOMan.instance).Values)
+                    // Full discovery at startup and once per minute; cheap checks of known signs every 10 seconds.
+                    // Discover newly built signs immediately when their normal Sign component awakens.
+                    if (!_reconciled || Time.realtimeSinceStartup >= _nextReconcile)
                     {
-                        if (zdo == null || !zdo.Persistent) continue;
-                        var hash = zdo.GetPrefab();
-                        if (!signPrefabs.TryGetValue(hash, out var isSign))
-                        {
-                            var prefab = ZNetScene.instance.GetPrefab(hash);
-                            isSign = prefab != null && prefab.GetComponent<Sign>() != null;
-                            signPrefabs[hash] = isSign;
-                        }
-                        if (!isSign) continue;
+                        SignIds.Clear();
+                        foreach (var zdo in GameAccess.ObjectsById(ZDOMan.instance).Values)
+                            if (IsSign(zdo)) SignIds.Add(zdo.m_uid);
+                        _reconciled = true;
+                        _nextReconcile = Time.realtimeSinceStartup + 60f;
+                    }
+                    foreach (var id in SignIds.ToArray())
+                    {
+                        var zdo = ZDOMan.instance.GetZDO(id);
+                        if (!IsSign(zdo)) { SignIds.Remove(id); continue; }
                         var mode = ReadMode(zdo.GetString(ZDOVars.s_text, ""));
                         if (mode == Mode.None) continue;
                         var zone = zdo.GetSector();
@@ -97,7 +102,7 @@ namespace QuanChunkLoader.Core
             }
             catch (Exception ex)
             {
-                next.Clear(); phantoms.Clear();
+                next.Clear(); phantoms.Clear(); _reconciled = false;
                 if (_lastError != ex.Message) Log.Warning("FarmChunkServer: disabling farm zones: " + ex.Message);
                 _lastError = ex.Message;
             }
@@ -108,6 +113,36 @@ namespace QuanChunkLoader.Core
                 Log.Info("FarmChunkServer active: " + (next.Count == 0 ? "none" : string.Join("; ", next.Select(kv => $"{kv.Key.x},{kv.Key.y}={kv.Value}"))));
                 Observers.Rebuild("farm signs");
             }
+        }
+
+        private static bool IsSign(ZDO zdo)
+        {
+            if (zdo == null || !zdo.Persistent) return false;
+            var hash = zdo.GetPrefab();
+            if (!SignPrefabs.TryGetValue(hash, out var result))
+            {
+                var prefab = ZNetScene.instance.GetPrefab(hash);
+                if (prefab == null) return false;
+                result = prefab.GetComponent<Sign>() != null;
+                SignPrefabs[hash] = result;
+            }
+            return result;
+        }
+
+        internal static void NoteSign(Sign sign)
+        {
+            if (!ServerLoader.Running) return;
+            var zdo = sign.GetComponent<ZNetView>()?.GetZDO();
+            if (zdo != null && zdo.Persistent) SignIds.Add(zdo.m_uid);
+        }
+
+        internal static string ModeName(Vector2s zone) => _modes.TryGetValue(zone, out var mode) ? mode.ToString() : "None";
+        internal static bool AllowsSurtling(CreatureSpawner spawner)
+        {
+            var pos = spawner.transform.position;
+            return ServerLoader.Running && !ServerLoader.PlayerNear(pos) &&
+                Utils.GetPrefabName(spawner.gameObject) == "Spawner_imp_respawn" &&
+                PhantomWithin(pos, spawner.m_triggerDistance);
         }
 
         internal static void AddZones(HashSet<Vector2s> into) => into.UnionWith(_modes.Keys);
@@ -130,6 +165,12 @@ namespace QuanChunkLoader.Core
                 Utils.GetPrefabName(area.gameObject) == "Spawner_GreydwarfNest" &&
                 PhantomWithin(pos, area.m_triggerDistance);
         }
+    }
+
+    [HarmonyPatch(typeof(Sign), "Awake")]
+    internal static class TrackFarmSigns
+    {
+        private static void Postfix(Sign __instance) => FarmSigns.NoteSign(__instance);
     }
 
     // Do not simulate ambient/event spawn updates merely because a farm zone is loaded.
