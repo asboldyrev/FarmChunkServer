@@ -1,0 +1,26 @@
+name: Build FarmChunkClient
+on:
+  push:
+    branches: [experimental/client-0.1.0]
+    paths: ['client/**', '.github/workflows/client.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet restore client/FarmChunkClient.csproj --configfile src/NuGet.Config
+      - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FarmChunkClient-0.1.0
+          path: |
+            client/bin/Release/net462/FarmChunkClient.dll
+            client/README.md
+            LICENSE
+          if-no-files-found: error
