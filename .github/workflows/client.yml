@@ -18,7 +18,7 @@ jobs:
       - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.1.1
+          name: FarmChunkClient-0.1.2
           path: |
             client/bin/Release/net462/FarmChunkClient.dll
             client/README.md

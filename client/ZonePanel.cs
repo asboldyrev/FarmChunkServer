@@ -10,7 +10,12 @@ namespace FarmChunkClient
     {
         internal enum Style { Compact, ZoneScouter }
         private readonly ConfigEntry<Style> style;
-        private readonly ConfigEntry<float> scale, opacity;
+        private readonly ConfigEntry<float> scale, opacity, markerSize;
+        private readonly ConfigEntry<bool> vanillaMarker;
+        private Texture2D fallbackMarker;
+        private UnityEngine.UI.Image mapMarker;
+        private Minimap lastMap;
+        private float nextMarkerLookup;
         private readonly ConfigEntry<int> top;
         private readonly ConfigEntry<bool> showGrid, showCounts, showNearest, showMode;
         private readonly ManualLogSource log;
@@ -42,6 +47,8 @@ namespace FarmChunkClient
             showGrid = config.Bind("Panel","Show sector grid",true,"Show neighbouring sector cells in ZoneScouter style.");
             showCounts = config.Bind("Panel","Show ZDO counts",true,"Show locally known ZDO counts, not authoritative server totals.");
             showNearest = config.Bind("Panel","Highlight nearest edge",true,"Highlight nearest boundary in Compact style.");
+            markerSize = config.Bind("Panel","Player marker size",20f,new ConfigDescription("Arrow size in panel pixels.",new AcceptableValueRange<float>(10f,32f)));
+            vanillaMarker = config.Bind("Panel","Use vanilla player marker",true,"Reuse the minimap player arrow when available; otherwise draw a yellow arrow.");
             showMode = config.Bind("Panel","Show display mode",true,"Show render mode and grid size in Compact style.");
         }
 
@@ -182,16 +189,98 @@ namespace FarmChunkClient
             }
         }
 
-        private static void Line(Vector2 a,Vector2 b,float thickness,Color c)
+        // The game owns its sprite and texture. Only our fallback texture is allocated and destroyed here.
+        private UnityEngine.UI.Image FindMapMarker()
         {
-            var saved=GUI.matrix;
+            var map=Minimap.instance;
+            if(lastMap!=map) { lastMap=map; mapMarker=null; nextMarkerLookup=0; }
+            if(mapMarker!=null && mapMarker.sprite!=null) return mapMarker;
+            if(map==null || Time.unscaledTime<nextMarkerLookup) return null;
+            nextMarkerLookup=Time.unscaledTime+5f;
+            foreach(var name in new[]{"m_smallPlayerMarker","m_largePlayerMarker"})
+            {
+                var field=HarmonyLib.AccessTools.Field(typeof(Minimap),name);
+                var value=field?.GetValue(map);
+                var component=value as Component;
+                var go=value as GameObject;
+                var image=value as UnityEngine.UI.Image;
+                if(image==null && component!=null) image=component.GetComponent<UnityEngine.UI.Image>() ?? component.GetComponentInChildren<UnityEngine.UI.Image>(true);
+                if(image==null && go!=null) image=go.GetComponent<UnityEngine.UI.Image>() ?? go.GetComponentInChildren<UnityEngine.UI.Image>(true);
+                if(image!=null && image.sprite!=null) { mapMarker=image; return image; }
+            }
+            return null;
+        }
+
+        private Texture2D Fallback()
+        {
+            if(fallbackMarker!=null) return fallbackMarker;
+            const int n=64;
+            fallbackMarker=new Texture2D(n,n,TextureFormat.RGBA32,false);
+            fallbackMarker.filterMode=FilterMode.Bilinear;
+            fallbackMarker.wrapMode=TextureWrapMode.Clamp;
+            // Upward yellow navigation arrow with a dark outline; supersample edges.
+            var pixels=new Color[n*n];
+            var poly=new[]{new Vector2(32,59),new Vector2(9,8),new Vector2(32,20),new Vector2(55,8)};
+            for(int y=0;y<n;y++) for(int x=0;x<n;x++)
+            {
+                var p=new Vector2(x+.5f,y+.5f);
+                bool inside=false; float distance=100f;
+                for(int i=0,j=poly.Length-1;i<poly.Length;j=i++)
+                {
+                    var u=poly[j]; var v=poly[i]; var d=v-u;
+                    if((u.y>p.y)!=(v.y>p.y) && p.x<(v.x-u.x)*(p.y-u.y)/(v.y-u.y)+u.x) inside=!inside;
+                    distance=Mathf.Min(distance,(p-u-d*Mathf.Clamp01(Vector2.Dot(p-u,d)/d.sqrMagnitude)).magnitude);
+                }
+                float signed=inside?distance:-distance;
+                float alpha=Mathf.Clamp01(signed+2.5f);
+                var c=Color.Lerp(new Color(.12f,.09f,.02f),new Color(1f,.83f,.19f),Mathf.Clamp01(signed-1.5f));
+                c.a=alpha; pixels[y*n+x]=c;
+            }
+            fallbackMarker.SetPixels(pixels);
+            fallbackMarker.Apply(false,true);
+            return fallbackMarker;
+        }
+
+        private void PlayerArrow(Vector2 p)
+        {
+            float size=markerSize.Value;
+            var rect=new Rect(p.x-size/2,p.y-size/2,size,size);
+            var saved=GUI.matrix; var old=GUI.color;
             try
             {
-                Vector2 d=b-a;
-                GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y,d.x)*Mathf.Rad2Deg,a);
-                Fill(new Rect(a.x,a.y-thickness/2f,d.magnitude,thickness),c);
+                // Rotate in panel-local space, then apply panel translation/scale. Avoid screen-space pivot helpers.
+                float angle=Mathf.Atan2(forward.x,forward.z)*Mathf.Rad2Deg;
+                GUI.matrix=saved*Matrix4x4.TRS(new Vector3(p.x,p.y,0),Quaternion.Euler(0,0,angle),Vector3.one)*Matrix4x4.Translate(new Vector3(-p.x,-p.y,0));
+                GUI.color=Color.white;
+                if(vanillaMarker.Value)
+                {
+                    try
+                    {
+                        var image=FindMapMarker();
+                        var sprite=image!=null?image.sprite:null;
+                        if(sprite!=null && sprite.texture!=null && (!sprite.packed || sprite.packingRotation==SpritePackingRotation.None))
+                        {
+                            var tex=sprite.texture; var r=sprite.textureRect;
+                            var uv=new Rect(r.x/tex.width,r.y/tex.height,r.width/tex.width,r.height/tex.height);
+                            float aspect=r.width/r.height;
+                            var fit=aspect>=1?new Rect(rect.x,rect.center.y-size/aspect/2,size,size/aspect):new Rect(rect.center.x-size*aspect/2,rect.y,size*aspect,size);
+                            GUI.color=image.color;
+                            GUI.color=new Color(GUI.color.r,GUI.color.g,GUI.color.b,1f);
+                            GUI.DrawTextureWithTexCoords(fit,tex,uv,true);
+                            return;
+                        }
+                    }
+                    catch(Exception) { /* packed/tight sprite or changed game API: use our own marker */ }
+                }
+                GUI.color=Color.white;
+                GUI.DrawTexture(rect,Fallback());
             }
-            finally { GUI.matrix=saved; }
+            finally { GUI.matrix=saved; GUI.color=old; }
+        }
+
+        internal void Dispose()
+        {
+            if(fallbackMarker!=null) UnityEngine.Object.Destroy(fallbackMarker);
         }
 
         private void Compact(float w)
@@ -217,12 +306,9 @@ namespace FarmChunkClient
             Text(new Rect(1,y+size/2-11,x-4,22),$"W  {west:0.0} m",Edge(west),normal);
             Text(new Rect(x+size+3,y+size/2-11,x-4,22),$"E  {east:0.0} m",Edge(east),normal);
             Text(new Rect(x-22,y+size+1,size+44,19),$"S  {south:0.0} m",Edge(south),strong);
-            var p=new Vector2(x+Mathf.Clamp(west/64*size,4,size-4),y+Mathf.Clamp(north/64*size,4,size-4));
-            var d=new Vector2(forward.x,-forward.z).normalized;
-            if(d.sqrMagnitude<.01f) d=Vector2.up*-1;
-            var side=new Vector2(-d.y,d.x);
-            var tip=p+d*6; var left=p-d*4+side*4; var right=p-d*4-side*4;
-            Line(left,tip,2,Green); Line(tip,right,2,Green); Line(right,left,2,Green);
+            float inset=Mathf.Min(markerSize.Value*.5f,size*.5f);
+            var p=new Vector2(x+Mathf.Clamp(west/64*size,inset,size-inset),y+Mathf.Clamp(north/64*size,inset,size-inset));
+            PlayerArrow(p);
             if(showMode.Value) Text(new Rect(0,151,w,20),$"64 × 64 m   ·   {mode}   ·   {radius*2+1} × {radius*2+1}",White,small);
         }
     }

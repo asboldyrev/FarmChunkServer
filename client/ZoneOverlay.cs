@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace FarmChunkClient
 {
-    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.1.1")]
+    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.1.2")]
     public sealed class ZoneOverlay : BaseUnityPlugin
     {
         private enum Display { Ground, Walls, Corners }
@@ -41,7 +41,7 @@ namespace FarmChunkClient
             color = Config.Bind("Display", "Color", new Color(0.25f, 1f, 0.65f, 0.9f));
             panelKey = Config.Bind("Keys", "Cycle panel", new KeyboardShortcut(KeyCode.F9), "Switch Compact and ZoneScouter panels.");
             panel = new ZonePanel(Config, Logger);
-            Logger.LogInfo("FarmChunkClient 0.1.1 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
+            Logger.LogInfo("FarmChunkClient 0.1.2 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
         }
 
         private void Update()
@@ -178,6 +178,7 @@ namespace FarmChunkClient
 
         private void OnDestroy()
         {
+            panel?.Dispose();
             if (root != null) Destroy(root);
             if (material != null) Destroy(material);
         }
