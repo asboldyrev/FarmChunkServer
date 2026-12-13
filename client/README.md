@@ -1,4 +1,4 @@
-# FarmChunkClient 0.1.2 (experimental)
+# FarmChunkClient 0.1.3 (experimental)
 Standalone local BepInEx 5 plugin. No server plugin or custom prefabs, no RPCs, no changes to world saves.
 Install FarmChunkClient.dll into the local game's BepInEx/plugins/FarmChunkClient directory. Disable ZoneScouter before testing.
 F6 toggles overlay (off at startup), F7 cycles terrain lines / wall outlines / corner posts, F8 cycles 1x1 / 3x3 / 5x5. Current zone edges brighter. Coordinates and distances to edges shown on screen. Settings in BepInEx/config/local.valheim.farmchunkclient.cfg.
@@ -10,3 +10,6 @@ F9 switches Compact / ZoneScouter. Both are top-centred. Compact shows north-up 
 
 ## Player marker fix (0.1.2)
 Compact panel draws a texture arrow using the panel-local transform. It attempts to reuse the game's Minimap player sprite, with a generated yellow arrow fallback. Player marker size (20) and Use vanilla player marker (true) are in Panel settings. No game assets are bundled. Actual sprite compatibility and heading require in-game testing.
+
+## Compact panel (0.1.3)
+Camera-facing arrow; map on the left and Sector, Height, Grid type and Grid size cards on the right. Height is player Y minus the game ZoneSystem water level (not waves or terrain). If the sea-level field is unavailable, the relative height shows a dash instead of an assumed value. Panel / Show Y coordinate and Show height decimal are independent booleans, both true by default. Precision applies to the Height card and its Y value only. Existing ZoneScouter mode and hotkeys remain unchanged.
