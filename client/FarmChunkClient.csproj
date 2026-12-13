@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>FarmChunkClient</AssemblyName>
     <RootNamespace>FarmChunkClient</RootNamespace>
-    <Version>0.1.3</Version>
+    <Version>0.2.0</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
   </PropertyGroup>

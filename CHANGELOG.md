@@ -1,3 +1,9 @@
+# 0.2.0 experimental
+- Optional read-only server/client stats protocol and F2 side panel.
+- Client works independently; no repeated discovery on unsupported servers.
+- Dark opaque map information cards by default.
+- No changes to farm simulation.
+
 # 0.1.3 experimental
 - Enable only surtling geysers alongside greydwarf nests in SPAWNER zones.
 - Cache sign IDs with periodic reconciliation.

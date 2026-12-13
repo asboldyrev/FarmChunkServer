@@ -7,12 +7,13 @@ using UnityEngine.Rendering;
 
 namespace FarmChunkClient
 {
-    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.1.3")]
+    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.2.0")]
     public sealed class ZoneOverlay : BaseUnityPlugin
     {
         private enum Display { Ground, Walls, Corners }
         private ConfigEntry<KeyboardShortcut> toggle, cycle, grid, panelKey;
         private ZonePanel panel;
+        private ServerStatsPanel stats;
         private ConfigEntry<Display> mode;
         private ConfigEntry<int> radius;
         private ConfigEntry<float> height, width;
@@ -41,11 +42,13 @@ namespace FarmChunkClient
             color = Config.Bind("Display", "Color", new Color(0.25f, 1f, 0.65f, 0.9f));
             panelKey = Config.Bind("Keys", "Cycle panel", new KeyboardShortcut(KeyCode.F9), "Switch Compact and ZoneScouter panels.");
             panel = new ZonePanel(Config, Logger);
-            Logger.LogInfo("FarmChunkClient 0.1.3 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
+            stats = new ServerStatsPanel(Config, Logger);
+            Logger.LogInfo("FarmChunkClient 0.2.0 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
         }
 
         private void Update()
         {
+            stats?.Update();
             var player = Player.m_localPlayer;
             if (player == null || ZoneSystem.instance == null)
             {
@@ -172,12 +175,14 @@ namespace FarmChunkClient
 
         private void OnGUI()
         {
+            stats?.Draw();
             if (!visible || failed || !coordinates.Value || string.IsNullOrEmpty(label) || Player.m_localPlayer == null) return;
             panel?.Draw();
         }
 
         private void OnDestroy()
         {
+            stats?.Dispose();
             panel?.Dispose();
             if (root != null) Destroy(root);
             if (material != null) Destroy(material);

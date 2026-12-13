@@ -1,4 +1,4 @@
-# FarmChunkServer 0.1.3 (experimental)
+# FarmChunkServer 0.2.0 (experimental)
 Server-only BepInEx 5 mod, adapted from QuanChunkLoader (MIT; see notices). No custom prefabs or client mod required.
 0.1.2 was tested with production, boar breeding and greydwarf loot on a dedicated server. 0.1.3 changes require fresh testing.
 
@@ -13,3 +13,6 @@ Empty-server window remains unchanged. No fuel or weather overrides.
 ## Build
 dotnet build src/FarmChunkServer.csproj -c Release
 Only distribute the DLL and license notices. Back up your world before testing. Do not mix multiple FarmChunkServer DLL versions.
+
+## Optional client integration (0.2.0)
+FarmChunkClient may request read-only statistics from the connected dedicated server on opening F2. Direct peer RPC, protocol v1, no unsolicited messages to vanilla clients, requests throttled to one per 5 seconds per peer, cached snapshot for 5 seconds. All connected players may see farm sector coordinates when Client integration / Share farm statistics is true (default). False returns disabled without farm data. No changes to farm mechanics. Counts include persistent ZDOs, ground item stack units, creature prefabs and spawner presence (not proof of spawning). No pregnancy or hunger state yet. Both mods work independently; runtime network tests required.

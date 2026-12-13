@@ -1,7 +1,7 @@
 name: Build FarmChunkClient
 on:
   push:
-    branches: [experimental/client-0.1.0]
+    branches: [experimental/client-0.1.0, experimental/0.2.0]
     paths: ['client/**', '.github/workflows/client.yml']
   workflow_dispatch:
 permissions:
@@ -18,7 +18,7 @@ jobs:
       - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.1.3
+          name: FarmChunkClient-0.2.0
           path: |
             client/bin/Release/net462/FarmChunkClient.dll
             client/README.md

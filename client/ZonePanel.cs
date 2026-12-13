@@ -10,7 +10,7 @@ namespace FarmChunkClient
     {
         internal enum Style { Compact, ZoneScouter }
         private readonly ConfigEntry<Style> style;
-        private readonly ConfigEntry<float> scale, opacity, markerSize;
+        private readonly ConfigEntry<float> scale, opacity, markerSize, cardOpacity;
         private readonly ConfigEntry<bool> vanillaMarker, showY, decimalHeight;
         private Texture2D roundedCard;
         private float seaLevel;
@@ -47,6 +47,7 @@ namespace FarmChunkClient
             style = config.Bind("Panel","Style",Style.Compact,"Compact or ZoneScouter.");
             scale = config.Bind("Panel","Scale",1f,new ConfigDescription("Panel scale.",new AcceptableValueRange<float>(.6f,2f)));
             opacity = config.Bind("Panel","Background opacity",.72f,new ConfigDescription("Background opacity.",new AcceptableValueRange<float>(0f,1f)));
+            cardOpacity = config.Bind("Panel","Card background opacity",1f,new ConfigDescription("Opacity of the map information cards, independent of the panel background.",new AcceptableValueRange<float>(.5f,1f)));
             top = config.Bind("Panel","Top offset",20,new ConfigDescription("Distance from screen top in pixels.",new AcceptableValueRange<int>(0,400)));
             showGrid = config.Bind("Panel","Show sector grid",true,"Show neighbouring sector cells in ZoneScouter style.");
             showCounts = config.Bind("Panel","Show ZDO counts",true,"Show locally known ZDO counts, not authoritative server totals.");
@@ -328,7 +329,7 @@ namespace FarmChunkClient
         private void InfoCard(Rect rect,string heading,string value,string detail,Color bg,Color fg)
         {
             var old=GUI.color;
-            GUI.color=bg;
+            GUI.color=new Color(bg.r*.58f,bg.g*.58f,bg.b*.58f,cardOpacity.Value);
             GUI.DrawTexture(rect,RoundedCard());
             GUI.color=old;
             Text(new Rect(rect.x,rect.y+1,rect.width,15),heading,fg,small);

@@ -147,6 +147,8 @@ namespace QuanChunkLoader.Core
 
         internal static void AddZones(HashSet<Vector2s> into) => into.UnionWith(_modes.Keys);
         internal static int Count => _modes.Count;
+        internal static int MaxZones => _max.Value;
+        internal static int WaitingZones => _lastIgnored;
         internal static bool Breeds(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Breed) != 0;
         internal static bool HasSpawner(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Spawner) != 0;
         internal static bool AnyPhantom => _phantoms.Count != 0;
