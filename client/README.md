@@ -1,4 +1,4 @@
-# FarmChunkClient 0.2.0 (experimental)
+# FarmChunkClient 0.2.1 (experimental)
 Standalone local BepInEx 5 plugin. No server plugin or custom prefabs, no RPCs, no changes to world saves.
 Install FarmChunkClient.dll into the local game's BepInEx/plugins/FarmChunkClient directory. Disable ZoneScouter before testing.
 F6 toggles overlay (off at startup), F7 cycles terrain lines / wall outlines / corner posts, F8 cycles 1x1 / 3x3 / 5x5. Current zone edges brighter. Coordinates and distances to edges shown on screen. Settings in BepInEx/config/local.valheim.farmchunkclient.cfg.
@@ -16,3 +16,6 @@ Camera-facing arrow; map on the left and Sector, Height, Grid type and Grid size
 
 ## Optional server panel (0.2.0)
 F2 toggles the read-only stats panel alongside the vanilla panel, even if local F6 overlay is off. First opening attempts one discovery on a remote server; no reply means no repeat requests until reconnect. Compatible servers refresh while the panel is open, once every 10 seconds. An unmodded server may log one unknown RPC on discovery. Client integration / Enabled=false prevents all discovery and stats requests. Local tools (including single player) do not depend on server support. Panel / Card background opacity=1 makes the map cards opaque independently of the overall backdrop. The server panel is a separate overlay, not a patch of vanilla F2. Runtime compatibility still requires testing.
+
+## Structured F2 panel (0.2.1)
+Compatible with unchanged FarmChunkServer 0.2.0 (protocol v1). The client decodes the existing text snapshot into a summary and separate, opaque farm cards. Unknown formats remain readable in a raw text fallback. In [Server integration]: Panel mode = Detailed, Show empty sections = true, Sort ground items by count = true. Compact omits ownership/instantiation and loaded fields but keeps creature/spawner/item rows. Empty sections can be hidden; sorting false means alphabetical. The three panel buttons persist these settings if the game cursor is available. The server still returns only its top 12 creature / 16 item types, with a count of omitted types; client sorting never implies the omitted data is available. F6–F9 and standalone mode are unchanged. Only the client DLL needs updating.

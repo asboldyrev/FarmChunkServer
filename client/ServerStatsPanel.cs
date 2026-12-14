@@ -9,7 +9,10 @@ namespace FarmChunkClient
     {
         private const string Request="FCS_StatsRequest_v1", Response="FCS_StatsResponse_v1";
         private const int Protocol=1;
-        private readonly ConfigEntry<bool> integration;
+        private enum PanelMode { Detailed, Compact }
+        private readonly ConfigEntry<bool> integration, showEmpty, sortItems;
+        private readonly ConfigEntry<PanelMode> panelMode;
+        private FarmStatsSnapshot snapshot;
         private readonly ConfigEntry<KeyboardShortcut> key;
         private readonly ManualLogSource log;
         private ZNet world;
@@ -19,18 +22,26 @@ namespace FarmChunkClient
         private int nonce;
         private string body="";
         private Vector2 scroll;
-        private GUIStyle heading,text,muted;
+        private GUIStyle heading,text,muted,bold,right,section,metric,metricLabel;
+        private static readonly Color Gold=new Color(.97f,.84f,.53f);
+        private static readonly Color Green=new Color(.68f,.9f,.65f);
+        private static readonly Color Blue=new Color(.64f,.83f,.98f);
+        private static readonly Color Gray=new Color(.77f,.81f,.79f);
+        private static readonly Color CardBg=new Color(.12f,.15f,.14f,1f);
         internal ServerStatsPanel(ConfigFile config,ManualLogSource logger)
         {
             log=logger;
             integration=config.Bind("Server integration","Enabled",true,"Enable optional stats discovery on first opening the F2 panel. False sends no requests.");
+            panelMode=config.Bind("Server integration","Panel mode",PanelMode.Detailed,"Detailed shows all fields; Compact omits ownership and instance metrics.");
+            showEmpty=config.Bind("Server integration","Show empty sections",true,"Show empty creature, spawner and ground item sections; false hides them.");
+            sortItems=config.Bind("Server integration","Sort ground items by count",true,"Sort returned item types by descending quantity; false sorts alphabetically.");
             key=config.Bind("Keys","Server statistics",new KeyboardShortcut(KeyCode.F2),"Toggle the extra server farm panel alongside vanilla F2.");
         }
         private void Reset(ZNet net,ZRpc connection)
         {
             world=net;rpc=connection;visible=false;
             attempted=supported=disabled=pending=failed=false;
-            sent=lastReply=next=0;body="";scroll=Vector2.zero;
+            sent=lastReply=next=0;body="";snapshot=null;scroll=Vector2.zero;
             if(rpc!=null)
             {
                 try { rpc.Register<ZPackage>(Response,Receive); }
@@ -85,49 +96,180 @@ namespace FarmChunkClient
                 string value=result.ReadString();
                 if(value.Length>24000) return;
                 pending=false;disabled=!allowed;supported=allowed;
-                body=allowed?value:"";lastReply=Time.realtimeSinceStartup;
+                body=allowed?value:"";
+                FarmStatsSnapshot.TryParse(body,out snapshot);
+                lastReply=Time.realtimeSinceStartup;
             }
             catch(Exception e) { if(!failed) log.LogWarning("Optional server statistics response: "+e.Message);failed=true;pending=false; }
         }
+        private static void Fill(Rect r,Color color)
+        {
+            var old=GUI.color;GUI.color=color;GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=old;
+        }
+        private void Styles()
+        {
+            if(heading!=null) return;
+            heading=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold,richText=false};
+            heading.normal.textColor=Gold;
+            text=new GUIStyle(GUI.skin.label){fontSize=14,wordWrap=true,richText=false};
+            text.normal.textColor=Color.white;
+            muted=new GUIStyle(text){fontSize=12};muted.normal.textColor=Gray;
+            bold=new GUIStyle(text){fontStyle=FontStyle.Bold,wordWrap=false};bold.normal.textColor=Color.white;
+            right=new GUIStyle(bold){alignment=TextAnchor.MiddleRight};right.normal.textColor=Gold;
+            section=new GUIStyle(bold){fontSize=12};section.normal.textColor=Gray;
+            metric=new GUIStyle(bold){fontSize=18,alignment=TextAnchor.MiddleCenter};
+            metricLabel=new GUIStyle(muted){alignment=TextAnchor.MiddleCenter,wordWrap=false};
+        }
+        private void Label(Rect rect,string value,GUIStyle style,Color color)
+        {
+            var old=style.normal.textColor;style.normal.textColor=color;GUI.Label(rect,value,style);style.normal.textColor=old;
+        }
+        private void Metric(Rect r,string name,string value)
+        {
+            Fill(r,new Color(.16f,.19f,.17f,1f));
+            GUI.Label(new Rect(r.x,r.y+4,r.width,18),name,metricLabel);
+            GUI.Label(new Rect(r.x,r.y+23,r.width,24),value,metric);
+        }
+        private void Pair(float x,ref float y,float w,string name,string value)
+        {
+            Fill(new Rect(x,y,w,23),new Color(.17f,.20f,.18f,1f));
+            float valueW=Mathf.Min(102,w*.36f);
+            GUI.Label(new Rect(x+6,y+1,w-valueW-12,21),name,text);
+            GUI.Label(new Rect(x+w-valueW-6,y+1,valueW,21),value,right);
+            y+=25;
+        }
+        private static string CreatureName(string name)
+        {
+            if(name.StartsWith("tame ",StringComparison.Ordinal)) return name.Substring(5)+" (tamed)";
+            if(name.StartsWith("young ",StringComparison.Ordinal)) return name.Substring(6)+" (young)";
+            if(name.StartsWith("wild ",StringComparison.Ordinal)) return name.Substring(5)+" (wild)";
+            return name;
+        }
+        private float SectionHeight(int n,int extra)
+        {
+            if(n==0 && extra==0 && !showEmpty.Value) return 0;
+            return 25+25*Math.Max(1,n)+(extra>0?19:0);
+        }
+        private float FarmHeight(FarmStatsSnapshot.Farm f)
+        {
+            return 48+(panelMode.Value==PanelMode.Detailed?100:25)
+                +SectionHeight(f.Creatures.Count,f.MoreCreatures)
+                +SectionHeight((f.Nests>0?1:0)+(f.Geysers>0?1:0),0)
+                +SectionHeight(f.Items.Count,f.MoreItems)+10;
+        }
+        private void Section(float x,ref float y,float w,string title,System.Collections.Generic.IEnumerable<FarmStatsSnapshot.Entry> list,int more,bool creatures)
+        {
+            var entries=System.Linq.Enumerable.ToList(list);
+            if(entries.Count==0 && more==0 && !showEmpty.Value) return;
+            y+=5;
+            GUI.Label(new Rect(x+2,y,w-4,19),title,section);
+            y+=20;
+            if(entries.Count==0) Pair(x,ref y,w,"None","—");
+            else foreach(var e in entries) Pair(x,ref y,w,creatures?CreatureName(e.Name):e.Name,"×"+e.Count);
+            if(more>0)
+            {
+                GUI.Label(new Rect(x+4,y,w-8,19),"+"+more+" more types (server limit)",muted);
+                y+=19;
+            }
+        }
+        private void DrawFarm(FarmStatsSnapshot.Farm f,float y,float width)
+        {
+            float h=FarmHeight(f);
+            Fill(new Rect(0,y,width,h),CardBg);
+            Color accent=f.Mode.IndexOf("Spawner",StringComparison.OrdinalIgnoreCase)>=0?Gold:
+                f.Mode.IndexOf("Breed",StringComparison.OrdinalIgnoreCase)>=0?Green:Blue;
+            Fill(new Rect(0,y,3,h),accent);
+            float x=10,w=width-20;
+            string sector="Sector "+f.Sector;
+            Label(new Rect(x,y+8,w,21),f.Mode.ToUpperInvariant(),bold,accent);
+            GUI.Label(new Rect(x,y+26,w,19),sector,muted);
+            y+=48;
+            if(panelMode.Value==PanelMode.Detailed)
+            {
+                Pair(x,ref y,w,"Loaded",f.Loaded=="yes"?"Yes":"Pending");
+                Pair(x,ref y,w,"Objects",f.Objects.ToString());
+                Pair(x,ref y,w,"Server-owned",f.Owned.ToString());
+                Pair(x,ref y,w,"Instantiated",f.Instances.ToString());
+            }
+            else Pair(x,ref y,w,"Objects",f.Objects.ToString());
+            Section(x,ref y,w,"CREATURES",f.Creatures,f.MoreCreatures,true);
+            var spawners=new System.Collections.Generic.List<FarmStatsSnapshot.Entry>();
+            if(f.Nests>0) spawners.Add(new FarmStatsSnapshot.Entry{Name="Greydwarf nests",Count=f.Nests});
+            if(f.Geysers>0) spawners.Add(new FarmStatsSnapshot.Entry{Name="Surtling geysers",Count=f.Geysers});
+            Section(x,ref y,w,"SPAWNERS PRESENT",spawners,0,false);
+            var items=sortItems.Value
+                ? System.Linq.Enumerable.ThenBy(System.Linq.Enumerable.OrderByDescending(f.Items,e=>e.Count),e=>e.Name,StringComparer.OrdinalIgnoreCase)
+                : System.Linq.Enumerable.OrderBy(f.Items,e=>e.Name,StringComparer.OrdinalIgnoreCase);
+            Section(x,ref y,w,"GROUND ITEMS (UNITS)",items,f.MoreItems,false);
+        }
+
         internal void Draw()
         {
             if(!visible || Player.m_localPlayer==null) return;
-            if(heading==null)
-            {
-                heading=new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold,richText=false};
-                heading.normal.textColor=new Color(.97f,.84f,.53f);
-                text=new GUIStyle(GUI.skin.label){fontSize=14,wordWrap=true,richText=false};
-                text.normal.textColor=Color.white;
-                muted=new GUIStyle(text){fontSize=12};
-                muted.normal.textColor=new Color(.8f,.83f,.8f);
-            }
-            float w=Mathf.Min(440,Screen.width*.46f),h=Mathf.Min(560,Screen.height-140);
-            if(w<150 || h<100) return;
+            Styles();
+            float w=Mathf.Min(460,Screen.width*.46f),h=Mathf.Min(700,Screen.height-140);
+            if(w<200 || h<160) return;
             var rect=new Rect(Screen.width-w-18,90,w,h);
             var old=GUI.color;
-            GUI.color=new Color(.08f,.095f,.08f,.98f);
-            GUI.DrawTexture(rect,Texture2D.whiteTexture);
-            GUI.color=Color.white;
-            GUI.Label(new Rect(rect.x+12,rect.y+8,w-24,28),"FarmChunkServer",heading);
-            string status;
-            if(!integration.Value) status="Server integration disabled. Local tools remain available.";
-            else if(world!=null && world.IsServer()) status="Local world — no dedicated farm server required.";
-            else if(failed) status="Statistics unavailable. Local tools remain available.";
-            else if(disabled) status="The server has disabled statistics sharing.";
-            else if(pending && string.IsNullOrEmpty(body)) status="Checking for FarmChunkServer 0.2.0...";
-            else if(!supported) status="No compatible server response. Local tools remain available.";
-            else status="Connected • refreshed "+Mathf.Max(0,Mathf.FloorToInt(Time.realtimeSinceStartup-lastReply))+" s ago";
-            GUI.Label(new Rect(rect.x+12,rect.y+40,w-24,42),status,muted);
-            if(supported && !string.IsNullOrEmpty(body))
+            try
             {
-                var area=new Rect(rect.x+10,rect.y+86,w-20,h-96);
-                float contentW=area.width-22;
-                float contentH=Mathf.Max(area.height-4,text.CalcHeight(new GUIContent(body),contentW)+8);
-                scroll=GUI.BeginScrollView(area,scroll,new Rect(0,0,contentW,contentH));
-                GUI.Label(new Rect(0,0,contentW,contentH),body,text);
+                GUI.color=Color.white;
+                Fill(rect,new Color(.065f,.08f,.07f,1f));
+                GUI.Label(new Rect(rect.x+12,rect.y+8,w-24,28),"FarmChunkServer",heading);
+                string status;
+                if(!integration.Value) status="Server integration disabled. Local tools remain available.";
+                else if(world!=null && world.IsServer()) status="Local world — no dedicated farm server required.";
+                else if(failed) status="Statistics unavailable. Local tools remain available.";
+                else if(disabled) status="The server has disabled statistics sharing.";
+                else if(pending && string.IsNullOrEmpty(body)) status="Checking for FarmChunkServer...";
+                else if(!supported) status="No compatible server response. Local tools remain available.";
+                else status="Connected • refreshed "+Mathf.Max(0,Mathf.FloorToInt(Time.realtimeSinceStartup-lastReply))+" s ago";
+                Label(new Rect(rect.x+12,rect.y+40,w-24,35),status,muted,supported?Green:Gray);
+                if(!supported || string.IsNullOrEmpty(body)) return;
+                float start=80;
+                if(snapshot!=null)
+                {
+                    float mw=(w-32)/3;
+                    Metric(new Rect(rect.x+10,rect.y+start,mw,52),"Active zones",snapshot.Active+" / "+snapshot.Limit);
+                    Metric(new Rect(rect.x+16+mw,rect.y+start,mw,52),"Waiting",snapshot.Waiting.ToString());
+                    Metric(new Rect(rect.x+22+mw*2,rect.y+start,mw,52),"Players",snapshot.Players.ToString());
+                    start+=60;
+                    float bw=(w-32)/3;
+                    if(GUI.Button(new Rect(rect.x+10,rect.y+start,bw,24),panelMode.Value.ToString()))
+                    {panelMode.Value=panelMode.Value==PanelMode.Detailed?PanelMode.Compact:PanelMode.Detailed;scroll=Vector2.zero;}
+                    if(GUI.Button(new Rect(rect.x+16+bw,rect.y+start,bw,24),showEmpty.Value?"Empty: show":"Empty: hide"))
+                    {showEmpty.Value=!showEmpty.Value;scroll=Vector2.zero;}
+                    if(GUI.Button(new Rect(rect.x+22+bw*2,rect.y+start,bw,24),sortItems.Value?"Sort: count":"Sort: A–Z"))
+                    {sortItems.Value=!sortItems.Value;scroll=Vector2.zero;}
+                    start+=32;
+                }
+                var area=new Rect(rect.x+10,rect.y+start,w-20,h-start-10);
+                if(area.height<30) return;
+                float cw=area.width-22;
+                if(snapshot==null)
+                {
+                    // Preserve visibility of data from unknown/new servers instead of losing the raw payload.
+                    float ch=Mathf.Max(area.height-4,text.CalcHeight(new GUIContent(body),cw)+35);
+                    scroll=GUI.BeginScrollView(area,scroll,new Rect(0,0,cw,ch));
+                    GUI.Label(new Rect(0,0,cw,28),"Unrecognized format — raw statistics",muted);
+                    GUI.Label(new Rect(0,30,cw,ch-30),body,text);
+                    GUI.EndScrollView();
+                    return;
+                }
+                float contentH=0;
+                foreach(var f in snapshot.Farms) contentH+=FarmHeight(f)+8;
+                contentH=Mathf.Max(area.height-4,contentH);
+                scroll=GUI.BeginScrollView(area,scroll,new Rect(0,0,cw,contentH));
+                float y=0;
+                if(snapshot.Farms.Count==0) GUI.Label(new Rect(4,4,cw-8,26),"No active farms",muted);
+                foreach(var f in snapshot.Farms)
+                {
+                    DrawFarm(f,y,cw);
+                    y+=FarmHeight(f)+8;
+                }
                 GUI.EndScrollView();
             }
-            GUI.color=old;
+            finally { GUI.color=old; }
         }
         internal void Dispose() { visible=false;rpc=null;world=null; }
     }
