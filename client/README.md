@@ -1,4 +1,4 @@
-# FarmChunkClient 0.3.0 (experimental)
+# FarmChunkClient 0.3.1 (experimental)
 Standalone local BepInEx 5 plugin. No required server plugin or custom prefabs; optional stats RPC, no changes to world saves.
 Install FarmChunkClient.dll into the local game's BepInEx/plugins/FarmChunkClient directory. Disable ZoneScouter before testing.
 F6 toggles overlay (off at startup), F7 cycles terrain lines / wall outlines / corner posts, F8 cycles 1x1 / 3x3 / 5x5. Current zone edges brighter. Coordinates and distances to edges shown on screen. Settings in BepInEx/config/local.valheim.farmchunkclient.cfg.
@@ -22,3 +22,6 @@ Compatible with unchanged FarmChunkServer 0.2.0 (protocol v1). The client decode
 
 ## 0.3.0
 Both creature and item lists share the sort control (count descending or displayed name). Game-language names and available icons (item icons, creature trophy icons) are optional. Missing assets fall back to text. Fold each farm with +/−; folds retained during the connection. Panel position Left/Right and horizontal/vertical offsets. Optional temporary large-map centre pins; no saved or shared pins, removed when map closes or connection ends. Opening F2 or the map can discover the server; no repeated discovery without a response. Farm names require server 0.3.0; older 0.2.0 remains usable. Local package import in r2modman: first remove the manually installed FarmChunkClient.dll to avoid duplicates, then Settings > Import local mod and select the inner package ZIP. No Thunderstore publication required.
+
+## 0.3.1
+F2 list alignment: each creature/item section reserves the same icon column for all rows only if at least one drawable icon is present and icons are enabled. Otherwise all rows use the ordinary left padding. Server 0.3.0 and all existing settings remain compatible.

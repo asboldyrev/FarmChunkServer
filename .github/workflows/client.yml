@@ -1,7 +1,7 @@
 name: Build FarmChunkClient
 on:
   push:
-    branches: [experimental/client-0.1.0, experimental/0.2.0, experimental/client-0.2.1, experimental/0.3.0]
+    branches: [experimental/client-0.1.0, experimental/0.2.0, experimental/client-0.2.1, experimental/0.3.0, experimental/client-0.3.1]
     paths: ['client/**', 'tests/StatsParser/**', '.github/workflows/client.yml']
   workflow_dispatch:
 permissions:
@@ -20,7 +20,7 @@ jobs:
       - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.3.0
+          name: FarmChunkClient-0.3.1
           path: |
             client/bin/Release/net462/FarmChunkClient.dll
             client/README.md
@@ -30,6 +30,6 @@ jobs:
         run: python3 client/package_mod.py
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.3.0-r2modman
+          name: FarmChunkClient-0.3.1-r2modman
           path: client/dist/*.zip
           if-no-files-found: error

@@ -154,12 +154,12 @@ namespace FarmChunkClient
             GUI.Label(new Rect(r.x,r.y+4,r.width,18),name,metricLabel);
             GUI.Label(new Rect(r.x,r.y+23,r.width,24),value,metric);
         }
-        private void Pair(float x,ref float y,float w,string name,string value,Sprite icon=null)
+        private void Pair(float x,ref float y,float w,string name,string value,Sprite icon=null,bool reserveIcon=false)
         {
             Fill(new Rect(x,y,w,23),new Color(.17f,.20f,.18f,1f));
             float valueW=Mathf.Min(102,w*.36f);
-            float indent=6;
-            if(icon!=null) {FarmDisplayAssets.DrawIcon(new Rect(x+4,y+1,21,21),icon);indent=29;}
+            float indent=reserveIcon?29f:6f;
+            if(icon!=null) FarmDisplayAssets.DrawIcon(new Rect(x+4,y+1,21,21),icon);
             GUI.Label(new Rect(x+indent,y+1,w-valueW-indent-6,21),name,text);
             GUI.Label(new Rect(x+w-valueW-6,y+1,valueW,21),value,right);
             y+=25;
@@ -192,12 +192,20 @@ namespace FarmChunkClient
             GUI.Label(new Rect(x+2,y,w-4,19),title,section);
             y+=20;
             if(entries.Count==0) Pair(x,ref y,w,"None","—");
-            else foreach(var e in entries)
+            else
             {
                 bool assetRow=creatures||itemSection;
-                string name=assetRow?assets.Name(e.Name,creatures,localized.Value):e.Name;
-                var icon=assetRow&&icons.Value?assets.Icon(e.Name,creatures):null;
-                Pair(x,ref y,w,name,"×"+e.Count,icon);
+                // Decide the icon column once for this section, not separately for each row.
+                // With icons disabled or no drawable icons, every row uses the normal left padding.
+                var rowIcons=assetRow&&icons.Value?entries.Select(e=>assets.Icon(e.Name,creatures)).ToArray():null;
+                bool reserveIcon=rowIcons!=null && rowIcons.Any(FarmDisplayAssets.CanDrawIcon);
+                for(int i=0;i<entries.Count;i++)
+                {
+                    var e=entries[i];
+                    string name=assetRow?assets.Name(e.Name,creatures,localized.Value):e.Name;
+                    var icon=reserveIcon?rowIcons[i]:null;
+                    Pair(x,ref y,w,name,"×"+e.Count,icon,reserveIcon);
+                }
             }
             if(more>0)
             {

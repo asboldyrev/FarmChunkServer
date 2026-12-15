@@ -85,6 +85,17 @@ namespace FarmChunkClient
             return state.Length==0?display:display+" ("+(state=="tame"?"tamed":state)+")";
         }
         internal Sprite Icon(string name,bool creature) => Get(Raw(name,creature,out _),creature).Icon;
+        internal static bool CanDrawIcon(Sprite sprite)
+        {
+            if(sprite==null) return false;
+            try
+            {
+                if(sprite.packed && sprite.packingRotation!=SpritePackingRotation.None) return false;
+                var rect=sprite.textureRect;
+                return sprite.texture!=null && rect.width>0 && rect.height>0;
+            }
+            catch(Exception) { return false; }
+        }
         internal static void DrawIcon(Rect r,Sprite sprite)
         {
             if(sprite==null) return;
