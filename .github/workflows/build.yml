@@ -1,7 +1,7 @@
 name: Build FarmChunkServer
 on:
   push:
-    branches: [main, experimental/nuget-build, experimental/0.1.3, experimental/0.2.0]
+    branches: [main, experimental/nuget-build, experimental/0.1.3, experimental/0.2.0, experimental/0.3.0]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -18,7 +18,7 @@ jobs:
       - run: dotnet build src/FarmChunkServer.csproj --configuration Release --no-restore
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkServer-0.2.0
+          name: FarmChunkServer-0.3.0
           path: |
             src/bin/Release/net462/FarmChunkServer.dll
             LICENSE

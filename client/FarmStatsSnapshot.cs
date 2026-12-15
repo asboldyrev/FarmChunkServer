@@ -18,7 +18,8 @@ namespace FarmChunkClient
         }
         internal sealed class Farm
         {
-            internal string Sector, Mode, Loaded;
+            internal string Sector, Mode, Loaded, Name="";
+            internal int X,Z;
             internal int Objects, Owned, Instances, Nests, Geysers, MoreCreatures, MoreItems;
             internal readonly List<Entry> Creatures = new List<Entry>();
             internal readonly List<Entry> Items = new List<Entry>();
@@ -53,6 +54,24 @@ namespace FarmChunkClient
             }
             return hidden;
         }
+        internal void ApplyNames(string names)
+        {
+            if(string.IsNullOrEmpty(names)||names.Length>16000) return;
+            foreach(var line in names.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts=line.Split('\t');
+                if(parts.Length!=2) continue;
+                try
+                {
+                    var name=System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts[1]));
+                    if(name.Length>64) continue;
+                    name=new string(name.Select(c=>char.IsControl(c)||c=='<'||c=='>'?' ':c).ToArray()).Trim();
+                    foreach(var farm in Farms)
+                        if(parts[0]==farm.X+","+farm.Z) farm.Name=name;
+                }
+                catch(FormatException) { }
+            }
+        }
         internal static bool TryParse(string body,out FarmStatsSnapshot result)
         {
             result=null;
@@ -68,7 +87,8 @@ namespace FarmChunkClient
                 {
                     var sector=Require(Sector,lines[i]);var loaded=Require(Loaded,lines[i+1]);
                     var owners=Require(Owners,lines[i+2]);var spawns=Require(Spawners,lines[i+4]);
-                    var f=new Farm{Sector=sector.Groups[1].Value,Mode=sector.Groups[2].Value,Loaded=loaded.Groups[1].Value,
+                    var coords=sector.Groups[1].Value.Split(',');
+                    var f=new Farm{X=int.Parse(coords[0],CultureInfo.InvariantCulture),Z=int.Parse(coords[1],CultureInfo.InvariantCulture),Sector=sector.Groups[1].Value,Mode=sector.Groups[2].Value,Loaded=loaded.Groups[1].Value,
                         Objects=Num(loaded,2),Owned=Num(owners,1),Instances=Num(owners,2),Nests=Num(spawns,1),Geysers=Num(spawns,2)};
                     f.MoreCreatures=Entries(lines[i+3],"Creatures: ",f.Creatures);
                     f.MoreItems=Entries(lines[i+5],"Ground item units: ",f.Items);

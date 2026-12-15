@@ -1,3 +1,9 @@
+# 0.3.0 experimental
+- Sort both lists; localized names and optional icons; folding and panel position.
+- Optional unsaved large-map centre markers.
+- Named signs and compatible optional names field.
+- r2modman local package; no farm simulation changes.
+
 # 0.2.0 experimental
 - Optional read-only server/client stats protocol and F2 side panel.
 - Client works independently; no repeated discovery on unsupported servers.

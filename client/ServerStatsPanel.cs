@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
@@ -10,6 +12,13 @@ namespace FarmChunkClient
         private const string Request="FCS_StatsRequest_v1", Response="FCS_StatsResponse_v1";
         private const int Protocol=1;
         private enum PanelMode { Detailed, Compact }
+        private enum PanelPosition { Left, Right }
+        private readonly ConfigEntry<PanelPosition> position;
+        private readonly ConfigEntry<int> horizontalOffset, verticalOffset;
+        private readonly ConfigEntry<bool> icons, localized, mapPins;
+        private readonly HashSet<string> collapsed=new HashSet<string>();
+        private readonly FarmDisplayAssets assets=new FarmDisplayAssets();
+        private readonly FarmMapPins map=new FarmMapPins();
         private readonly ConfigEntry<bool> integration, showEmpty, sortItems;
         private readonly ConfigEntry<PanelMode> panelMode;
         private FarmStatsSnapshot snapshot;
@@ -34,11 +43,18 @@ namespace FarmChunkClient
             integration=config.Bind("Server integration","Enabled",true,"Enable optional stats discovery on first opening the F2 panel. False sends no requests.");
             panelMode=config.Bind("Server integration","Panel mode",PanelMode.Detailed,"Detailed shows all fields; Compact omits ownership and instance metrics.");
             showEmpty=config.Bind("Server integration","Show empty sections",true,"Show empty creature, spawner and ground item sections; false hides them.");
-            sortItems=config.Bind("Server integration","Sort ground items by count",true,"Sort returned item types by descending quantity; false sorts alphabetically.");
+            sortItems=config.Bind("Server integration","Sort ground items by count",true,"Sort both creatures and items by descending quantity; false sorts their displayed names alphabetically. Existing key retained.");
+            localized=config.Bind("Server integration","Localized names",true,"Use game-language item and creature names when available.");
+            icons=config.Bind("Server integration","Show icons",true,"Use item icons and creature trophy icons when available.");
+            mapPins=config.Bind("Server integration","Show farms on map",true,"Temporary centre pins on the large map. Discovery may occur on first opening the map.");
+            position=config.Bind("Server integration","Panel position",PanelPosition.Right,"Left or right side of the screen.");
+            horizontalOffset=config.Bind("Server integration","Panel horizontal offset",18,new ConfigDescription("Distance from side edge.",new AcceptableValueRange<int>(0,500)));
+            verticalOffset=config.Bind("Server integration","Panel vertical offset",90,new ConfigDescription("Distance from top edge.",new AcceptableValueRange<int>(0,500)));
             key=config.Bind("Keys","Server statistics",new KeyboardShortcut(KeyCode.F2),"Toggle the extra server farm panel alongside vanilla F2.");
         }
         private void Reset(ZNet net,ZRpc connection)
         {
+            map.Clear();assets.Clear();collapsed.Clear();
             world=net;rpc=connection;visible=false;
             attempted=supported=disabled=pending=failed=false;
             sent=lastReply=next=0;body="";snapshot=null;scroll=Vector2.zero;
@@ -68,7 +84,10 @@ namespace FarmChunkClient
                     if(key.Value.IsDown()) {visible=!visible;scroll=Vector2.zero;}
                     if(Input.GetKeyDown(KeyCode.Escape)) visible=false;
                 }
-                if(!integration.Value || !visible || rpc==null || disabled || failed) return;
+                bool onMap=mapPins.Value && FarmMapPins.LargeOpen();
+                if(!integration.Value || !onMap || !supported || failed || disabled) map.Clear();
+                else map.Sync(snapshot);
+                if(!integration.Value || (!visible && !onMap) || rpc==null || disabled || failed) return;
                 float now=Time.realtimeSinceStartup;
                 if(pending && now-sent>=4f) { pending=false; supported=false; }
                 // One discovery per connection. Only confirmed servers get periodic requests.
@@ -98,6 +117,11 @@ namespace FarmChunkClient
                 pending=false;disabled=!allowed;supported=allowed;
                 body=allowed?value:"";
                 FarmStatsSnapshot.TryParse(body,out snapshot);
+                if(snapshot!=null)
+                {
+                    // 0.2.0 has no trailing names field. End-of-package is expected there.
+                    try {snapshot.ApplyNames(result.ReadString());} catch(System.IO.EndOfStreamException) {} catch(System.IO.IOException) {} catch(ArgumentException) {}
+                }
                 lastReply=Time.realtimeSinceStartup;
             }
             catch(Exception e) { if(!failed) log.LogWarning("Optional server statistics response: "+e.Message);failed=true;pending=false; }
@@ -130,11 +154,13 @@ namespace FarmChunkClient
             GUI.Label(new Rect(r.x,r.y+4,r.width,18),name,metricLabel);
             GUI.Label(new Rect(r.x,r.y+23,r.width,24),value,metric);
         }
-        private void Pair(float x,ref float y,float w,string name,string value)
+        private void Pair(float x,ref float y,float w,string name,string value,Sprite icon=null)
         {
             Fill(new Rect(x,y,w,23),new Color(.17f,.20f,.18f,1f));
             float valueW=Mathf.Min(102,w*.36f);
-            GUI.Label(new Rect(x+6,y+1,w-valueW-12,21),name,text);
+            float indent=6;
+            if(icon!=null) {FarmDisplayAssets.DrawIcon(new Rect(x+4,y+1,21,21),icon);indent=29;}
+            GUI.Label(new Rect(x+indent,y+1,w-valueW-indent-6,21),name,text);
             GUI.Label(new Rect(x+w-valueW-6,y+1,valueW,21),value,right);
             y+=25;
         }
@@ -152,12 +178,13 @@ namespace FarmChunkClient
         }
         private float FarmHeight(FarmStatsSnapshot.Farm f)
         {
+            if(collapsed.Contains(f.Sector)) return 48;
             return 48+(panelMode.Value==PanelMode.Detailed?100:25)
                 +SectionHeight(f.Creatures.Count,f.MoreCreatures)
                 +SectionHeight((f.Nests>0?1:0)+(f.Geysers>0?1:0),0)
                 +SectionHeight(f.Items.Count,f.MoreItems)+10;
         }
-        private void Section(float x,ref float y,float w,string title,System.Collections.Generic.IEnumerable<FarmStatsSnapshot.Entry> list,int more,bool creatures)
+        private void Section(float x,ref float y,float w,string title,System.Collections.Generic.IEnumerable<FarmStatsSnapshot.Entry> list,int more,bool creatures,bool itemSection=false)
         {
             var entries=System.Linq.Enumerable.ToList(list);
             if(entries.Count==0 && more==0 && !showEmpty.Value) return;
@@ -165,7 +192,13 @@ namespace FarmChunkClient
             GUI.Label(new Rect(x+2,y,w-4,19),title,section);
             y+=20;
             if(entries.Count==0) Pair(x,ref y,w,"None","—");
-            else foreach(var e in entries) Pair(x,ref y,w,creatures?CreatureName(e.Name):e.Name,"×"+e.Count);
+            else foreach(var e in entries)
+            {
+                bool assetRow=creatures||itemSection;
+                string name=assetRow?assets.Name(e.Name,creatures,localized.Value):e.Name;
+                var icon=assetRow&&icons.Value?assets.Icon(e.Name,creatures):null;
+                Pair(x,ref y,w,name,"×"+e.Count,icon);
+            }
             if(more>0)
             {
                 GUI.Label(new Rect(x+4,y,w-8,19),"+"+more+" more types (server limit)",muted);
@@ -181,8 +214,13 @@ namespace FarmChunkClient
             Fill(new Rect(0,y,3,h),accent);
             float x=10,w=width-20;
             string sector="Sector "+f.Sector;
-            Label(new Rect(x,y+8,w,21),f.Mode.ToUpperInvariant(),bold,accent);
-            GUI.Label(new Rect(x,y+26,w,19),sector,muted);
+            bool folded=collapsed.Contains(f.Sector);
+            string title=string.IsNullOrEmpty(f.Name)?f.Mode.ToUpperInvariant():f.Name;
+            Label(new Rect(x,y+8,w-36,21),title,bold,accent);
+            GUI.Label(new Rect(x,y+26,w-36,19),string.IsNullOrEmpty(f.Name)?sector:f.Mode.ToUpperInvariant()+" · "+sector,muted);
+            if(GUI.Button(new Rect(x+w-30,y+10,30,26),folded?"+":"−"))
+            {if(folded) collapsed.Remove(f.Sector);else collapsed.Add(f.Sector);}
+            if(folded) return;
             y+=48;
             if(panelMode.Value==PanelMode.Detailed)
             {
@@ -192,24 +230,31 @@ namespace FarmChunkClient
                 Pair(x,ref y,w,"Instantiated",f.Instances.ToString());
             }
             else Pair(x,ref y,w,"Objects",f.Objects.ToString());
-            Section(x,ref y,w,"CREATURES",f.Creatures,f.MoreCreatures,true);
+            Section(x,ref y,w,"CREATURES",Sorted(f.Creatures,true),f.MoreCreatures,true);
             var spawners=new System.Collections.Generic.List<FarmStatsSnapshot.Entry>();
             if(f.Nests>0) spawners.Add(new FarmStatsSnapshot.Entry{Name="Greydwarf nests",Count=f.Nests});
             if(f.Geysers>0) spawners.Add(new FarmStatsSnapshot.Entry{Name="Surtling geysers",Count=f.Geysers});
             Section(x,ref y,w,"SPAWNERS PRESENT",spawners,0,false);
-            var items=sortItems.Value
-                ? System.Linq.Enumerable.ThenBy(System.Linq.Enumerable.OrderByDescending(f.Items,e=>e.Count),e=>e.Name,StringComparer.OrdinalIgnoreCase)
-                : System.Linq.Enumerable.OrderBy(f.Items,e=>e.Name,StringComparer.OrdinalIgnoreCase);
-            Section(x,ref y,w,"GROUND ITEMS (UNITS)",items,f.MoreItems,false);
+            Section(x,ref y,w,"GROUND ITEMS (UNITS)",Sorted(f.Items,false),f.MoreItems,false,true);
+        }
+
+        private IEnumerable<FarmStatsSnapshot.Entry> Sorted(List<FarmStatsSnapshot.Entry> entries,bool creature)
+        {
+            Func<FarmStatsSnapshot.Entry,string> name=e=>assets.Name(e.Name,creature,localized.Value);
+            return sortItems.Value
+                ?entries.OrderByDescending(e=>e.Count).ThenBy(name,StringComparer.CurrentCultureIgnoreCase)
+                :entries.OrderBy(name,StringComparer.CurrentCultureIgnoreCase);
         }
 
         internal void Draw()
         {
             if(!visible || Player.m_localPlayer==null) return;
             Styles();
-            float w=Mathf.Min(460,Screen.width*.46f),h=Mathf.Min(700,Screen.height-140);
+            float top=Mathf.Clamp(verticalOffset.Value,0,Mathf.Max(0,Screen.height-200));
+            float w=Mathf.Min(460,Screen.width*.46f),h=Mathf.Min(700,Screen.height-top-20);
             if(w<200 || h<160) return;
-            var rect=new Rect(Screen.width-w-18,90,w,h);
+            float offset=Mathf.Clamp(horizontalOffset.Value,0,Mathf.Max(0,Screen.width-w));
+            var rect=new Rect(position.Value==PanelPosition.Left?offset:Screen.width-w-offset,top,w,h);
             var old=GUI.color;
             try
             {
@@ -271,6 +316,6 @@ namespace FarmChunkClient
             }
             finally { GUI.color=old; }
         }
-        internal void Dispose() { visible=false;rpc=null;world=null; }
+        internal void Dispose() { map.Clear();assets.Clear();visible=false;rpc=null;world=null; }
     }
 }

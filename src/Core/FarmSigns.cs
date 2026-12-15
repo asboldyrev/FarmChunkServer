@@ -14,6 +14,7 @@ namespace QuanChunkLoader.Core
         private static ConfigEntry<int> _max;
         private static ConfigEntry<bool> _enabled;
         private static Dictionary<Vector2s, Mode> _modes = new Dictionary<Vector2s, Mode>();
+        private static Dictionary<Vector2s,string> _names = new Dictionary<Vector2s,string>();
         private static List<Vector3> _phantoms = new List<Vector3>();
         private static float _next;
         private static string _lastError;
@@ -31,19 +32,27 @@ namespace QuanChunkLoader.Core
 
         internal static void Reset()
         {
-            _modes.Clear(); _phantoms.Clear(); _next = 0; _lastError = null; _lastIgnored = 0;
+            _modes.Clear(); _names.Clear(); _phantoms.Clear(); _next = 0; _lastError = null; _lastIgnored = 0;
             SignIds.Clear(); SignPrefabs.Clear(); _nextReconcile = 0; _reconciled = false;
         }
 
-        private static Mode ReadMode(string text)
+        private static Mode ReadMode(string text,out string name)
         {
-            switch ((text ?? "").Trim().ToUpperInvariant())
+            name="";
+            text=(text??"").Trim();
+            int end=text.IndexOf(']');
+            if(end<0 || (end+1<text.Length && !char.IsWhiteSpace(text[end+1]))) return Mode.None;
+            Mode mode;
+            switch(text.Substring(0,end+1).ToUpperInvariant())
             {
-                case "[FARM]": return Mode.Farm;
-                case "[BREED]": return Mode.Breed;
-                case "[SPAWNER]": return Mode.Spawner;
-                default: return Mode.None;
+                case "[FARM]": mode=Mode.Farm;break;
+                case "[BREED]": mode=Mode.Breed;break;
+                case "[SPAWNER]": mode=Mode.Spawner;break;
+                default:return Mode.None;
             }
+            name=new string(text.Substring(end+1).Select(c=>char.IsControl(c)||c=='<'||c=='>'?' ':c).ToArray()).Trim();
+            if(name.Length>64) name=name.Substring(0,64).Trim();
+            return mode;
         }
 
         internal static void Tick()
@@ -52,6 +61,7 @@ namespace QuanChunkLoader.Core
             _next = Time.realtimeSinceStartup + 10f;
             var next = new Dictionary<Vector2s, Mode>();
             var phantoms = new List<Vector3>();
+            var names = new Dictionary<Vector2s,string>();
             try
             {
                 var candidates = new Dictionary<Vector2s, Mode>();
@@ -72,9 +82,10 @@ namespace QuanChunkLoader.Core
                     {
                         var zdo = ZDOMan.instance.GetZDO(id);
                         if (!IsSign(zdo)) { SignIds.Remove(id); continue; }
-                        var mode = ReadMode(zdo.GetString(ZDOVars.s_text, ""));
+                        var mode = ReadMode(zdo.GetString(ZDOVars.s_text, ""),out var name);
                         if (mode == Mode.None) continue;
                         var zone = zdo.GetSector();
+                        if(name.Length>0 && (!names.TryGetValue(zone,out var oldName) || string.CompareOrdinal(name,oldName)<0)) names[zone]=name;
                         candidates.TryGetValue(zone, out var previous);
                         candidates[zone] = previous | mode;
                         if (mode == Mode.Spawner)
@@ -102,12 +113,12 @@ namespace QuanChunkLoader.Core
             }
             catch (Exception ex)
             {
-                next.Clear(); phantoms.Clear(); _reconciled = false;
+                next.Clear(); names.Clear(); phantoms.Clear(); _reconciled = false;
                 if (_lastError != ex.Message) Log.Warning("FarmChunkServer: disabling farm zones: " + ex.Message);
                 _lastError = ex.Message;
             }
             var changed = next.Count != _modes.Count || next.Any(kv => !_modes.TryGetValue(kv.Key, out var old) || old != kv.Value);
-            _modes = next; _phantoms = phantoms;
+            _modes = next; _names = names; _phantoms = phantoms;
             if (changed)
             {
                 Log.Info("FarmChunkServer active: " + (next.Count == 0 ? "none" : string.Join("; ", next.Select(kv => $"{kv.Key.x},{kv.Key.y}={kv.Value}"))));
@@ -146,6 +157,7 @@ namespace QuanChunkLoader.Core
         }
 
         internal static void AddZones(HashSet<Vector2s> into) => into.UnionWith(_modes.Keys);
+        internal static string FarmName(Vector2s zone) => _modes.ContainsKey(zone) && _names.TryGetValue(zone,out var name) ? name : "";
         internal static int Count => _modes.Count;
         internal static int MaxZones => _max.Value;
         internal static int WaitingZones => _lastIgnored;

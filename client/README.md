@@ -1,5 +1,5 @@
-# FarmChunkClient 0.2.1 (experimental)
-Standalone local BepInEx 5 plugin. No server plugin or custom prefabs, no RPCs, no changes to world saves.
+# FarmChunkClient 0.3.0 (experimental)
+Standalone local BepInEx 5 plugin. No required server plugin or custom prefabs; optional stats RPC, no changes to world saves.
 Install FarmChunkClient.dll into the local game's BepInEx/plugins/FarmChunkClient directory. Disable ZoneScouter before testing.
 F6 toggles overlay (off at startup), F7 cycles terrain lines / wall outlines / corner posts, F8 cycles 1x1 / 3x3 / 5x5. Current zone edges brighter. Coordinates and distances to edges shown on screen. Settings in BepInEx/config/local.valheim.farmchunkclient.cfg.
 Uses ZoneSystem coordinates and terrain height queries. Missing terrain samples are skipped rather than drawn at incorrect heights. Visuals are pooled and refreshed once per second or when moving between zones. No colliders.
@@ -19,3 +19,6 @@ F2 toggles the read-only stats panel alongside the vanilla panel, even if local 
 
 ## Structured F2 panel (0.2.1)
 Compatible with unchanged FarmChunkServer 0.2.0 (protocol v1). The client decodes the existing text snapshot into a summary and separate, opaque farm cards. Unknown formats remain readable in a raw text fallback. In [Server integration]: Panel mode = Detailed, Show empty sections = true, Sort ground items by count = true. Compact omits ownership/instantiation and loaded fields but keeps creature/spawner/item rows. Empty sections can be hidden; sorting false means alphabetical. The three panel buttons persist these settings if the game cursor is available. The server still returns only its top 12 creature / 16 item types, with a count of omitted types; client sorting never implies the omitted data is available. F6–F9 and standalone mode are unchanged. Only the client DLL needs updating.
+
+## 0.3.0
+Both creature and item lists share the sort control (count descending or displayed name). Game-language names and available icons (item icons, creature trophy icons) are optional. Missing assets fall back to text. Fold each farm with +/−; folds retained during the connection. Panel position Left/Right and horizontal/vertical offsets. Optional temporary large-map centre pins; no saved or shared pins, removed when map closes or connection ends. Opening F2 or the map can discover the server; no repeated discovery without a response. Farm names require server 0.3.0; older 0.2.0 remains usable. Local package import in r2modman: first remove the manually installed FarmChunkClient.dll to avoid duplicates, then Settings > Import local mod and select the inner package ZIP. No Thunderstore publication required.

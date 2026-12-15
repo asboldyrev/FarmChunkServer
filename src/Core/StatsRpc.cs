@@ -18,7 +18,7 @@ namespace QuanChunkLoader.Core
         private readonly HashSet<ZRpc> live = new HashSet<ZRpc>();
         private readonly List<ZDO> scratch = new List<ZDO>();
         private float nextPoll, cacheUntil;
-        private string cached = "";
+        private string cached = "", cachedNames = "";
         private bool warned;
         internal static void Bind(ConfigFile config)
         {
@@ -29,7 +29,7 @@ namespace QuanChunkLoader.Core
         {
             if (!ServerLoader.Running || ZNet.instance == null)
             {
-                peers.Clear(); cacheUntil=0; cached=""; return;
+                peers.Clear(); cacheUntil=0; cached=""; cachedNames=""; return;
             }
             if (Time.realtimeSinceStartup < nextPoll) return;
             nextPoll=Time.realtimeSinceStartup+1f;
@@ -72,11 +72,14 @@ namespace QuanChunkLoader.Core
                     if(now>=cacheUntil)
                     {
                         cached=Snapshot();
+                        cachedNames=NamesSnapshot();
                         cacheUntil=now+5f;
                     }
                     result.Write(cached);
                 }
                 else result.Write("");
+                // Optional trailing field: old clients ignore it; new clients accept old responses too.
+                result.Write(share.Value?cachedNames:"");
                 rpc.Invoke(Response,result);
             }
             catch(Exception e) { Warn(e); }
@@ -91,6 +94,16 @@ namespace QuanChunkLoader.Core
             if(d.Count==0) return "none";
             var text=string.Join(", ",d.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key).Take(limit).Select(x=>x.Key+" "+x.Value));
             return text+(d.Count>limit?" (+"+(d.Count-limit)+" types)":"");
+        }
+        private static string NamesSnapshot()
+        {
+            var sb=new StringBuilder();
+            foreach(var zone in Observers.Forced)
+            {
+                var name=FarmSigns.FarmName(zone);
+                if(name.Length>0) sb.Append(zone.x).Append(',').Append(zone.y).Append('\t').Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(name))).AppendLine();
+            }
+            return sb.ToString();
         }
         private string Snapshot()
         {
@@ -107,7 +120,9 @@ namespace QuanChunkLoader.Core
                 var drops=new Dictionary<string,int>();
                 foreach(var zdo in scratch)
                 {
-                    if(zdo==null || !zdo.Persistent || !zdo.GetSector().Equals(zone) || ObjectKinds.Of(zdo)==Kind.Player) continue;
+                    if(zdo==null || !zdo.Persistent || !zdo.GetSector().Equals(zone)) continue;
+                    var kind=ObjectKinds.Of(zdo);
+                    if(kind==Kind.Player) continue;
                     total++;
                     if(zdo.GetOwner()==session) owned++;
                     if(ZNetScene.instance.FindInstance(zdo)!=null) instances++;
@@ -116,7 +131,6 @@ namespace QuanChunkLoader.Core
                     string name=prefab.name;
                     if(name=="Spawner_GreydwarfNest") nests++;
                     if(name=="Spawner_imp_respawn") geysers++;
-                    var kind=ObjectKinds.Of(zdo);
                     if(kind==Kind.Creature)
                     {
                         var category=prefab.GetComponent("Growup")!=null?"young ":ObjectKinds.IsTame(zdo)?"tame ":"wild ";
