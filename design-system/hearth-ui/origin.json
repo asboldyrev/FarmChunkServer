@@ -1,0 +1,10 @@
+{
+  "name": "Hearth UI",
+  "version": "1.0.12",
+  "archive": "hearth-ui-1.0.12.tar.gz",
+  "archive_sha256": "8e3b29c89bbb68a4c14030d23af4d2fb2f5f6134a95a0b584b33aea1d9c89be2",
+  "tokens_json_sha256": "be9362c5aa0e363cdb29f58d01696b0837af306dd471bc22644d096dc2f87041",
+  "tokens_cs_sha256": "8763a8fabc664a2b0f2d866e82872b8c47faa3611c522f54da1b1d9ef501db29",
+  "source": "Designer-provided archive, not a recreated web demo",
+  "full_archive_status": "pending import"
+}
