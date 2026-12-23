@@ -18,7 +18,7 @@ namespace QuanChunkLoader.Core
         private readonly HashSet<ZRpc> live = new HashSet<ZRpc>();
         private readonly List<ZDO> scratch = new List<ZDO>();
         private float nextPoll, cacheUntil;
-        private string cached = "", cachedNames = "";
+        private string cached = "", cachedNames = "", cachedTaming = "";
         private bool warned;
         internal static void Bind(ConfigFile config)
         {
@@ -29,7 +29,7 @@ namespace QuanChunkLoader.Core
         {
             if (!ServerLoader.Running || ZNet.instance == null)
             {
-                peers.Clear(); cacheUntil=0; cached=""; cachedNames=""; return;
+                peers.Clear(); cacheUntil=0; cached=""; cachedNames=""; cachedTaming=""; return;
             }
             if (Time.realtimeSinceStartup < nextPoll) return;
             nextPoll=Time.realtimeSinceStartup+1f;
@@ -71,7 +71,7 @@ namespace QuanChunkLoader.Core
                 {
                     if(now>=cacheUntil)
                     {
-                        cached=Snapshot();
+                        cached=Snapshot(out cachedTaming);
                         cachedNames=NamesSnapshot();
                         cacheUntil=now+5f;
                     }
@@ -80,6 +80,8 @@ namespace QuanChunkLoader.Core
                 else result.Write("");
                 // Optional trailing field: old clients ignore it; new clients accept old responses too.
                 result.Write(share.Value?cachedNames:"");
+                // Second optional field; the original six lines per farm and protocol v1 stay unchanged.
+                result.Write(share.Value?cachedTaming:"");
                 rpc.Invoke(Response,result);
             }
             catch(Exception e) { Warn(e); }
@@ -105,9 +107,21 @@ namespace QuanChunkLoader.Core
             }
             return sb.ToString();
         }
-        private string Snapshot()
+        // Up to 16 progress groups per sector. An omitted-count record keeps the limit visible.
+        // The text uses base64 prefab names so separators cannot break the optional extension.
+        private static void AppendTaming(StringBuilder sb,Vector2s zone,Dictionary<string,int> progress)
+        {
+            var groups=progress.OrderByDescending(x=>x.Value).ThenBy(x=>x.Key,StringComparer.Ordinal).ToArray();
+            foreach(var group in groups.Take(16))
+                sb.Append(zone.x).Append(',').Append(zone.y).Append('\t').Append(group.Key).Append('\t').Append(group.Value).AppendLine();
+            if(groups.Length>16)
+                sb.Append(zone.x).Append(',').Append(zone.y).Append("\t-\t-1\t")
+                    .Append(groups.Skip(16).Sum(x=>(long)x.Value)).AppendLine();
+        }
+        private string Snapshot(out string taming)
         {
             var sb=new StringBuilder();
+            var tamingText=new StringBuilder();
             sb.AppendLine("Active zones: "+Observers.Forced.Count+" / "+FarmSigns.MaxZones+"    Waiting: "+FarmSigns.WaitingZones);
             sb.AppendLine("Players online: "+ZNet.instance.GetNrOfPlayers());
             var session=ZDOMan.GetSessionID();
@@ -118,6 +132,7 @@ namespace QuanChunkLoader.Core
                 int total=0,owned=0,instances=0,nests=0,geysers=0;
                 var animals=new Dictionary<string,int>();
                 var drops=new Dictionary<string,int>();
+                var progress=new Dictionary<string,int>();
                 foreach(var zdo in scratch)
                 {
                     if(zdo==null || !zdo.Persistent || !zdo.GetSector().Equals(zone)) continue;
@@ -135,6 +150,8 @@ namespace QuanChunkLoader.Core
                     {
                         var category=prefab.GetComponent("Growup")!=null?"young ":ObjectKinds.IsTame(zdo)?"tame ":"wild ";
                         Add(animals,category+name);
+                        if(ObjectKinds.TryTamingProgress(zdo,out var percent) && Encoding.UTF8.GetByteCount(name)<=96)
+                            Add(progress,Convert.ToBase64String(Encoding.UTF8.GetBytes(name))+"\t"+percent);
                     }
                     if(kind==Kind.Item)
                     {
@@ -149,7 +166,9 @@ namespace QuanChunkLoader.Core
                 sb.AppendLine("Creatures: "+Counts(animals,12));
                 sb.AppendLine("Spawners present: "+nests+" nests, "+geysers+" geysers");
                 sb.AppendLine("Ground item units: "+Counts(drops,16));
+                AppendTaming(tamingText,zone,progress);
             }
+            taming=tamingText.ToString();
             var value=sb.ToString();
             return value.Length>24000?value.Substring(0,24000):value;
         }

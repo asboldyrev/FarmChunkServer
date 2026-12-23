@@ -90,13 +90,26 @@ namespace QuanChunkLoader.Core
 
         internal static bool IsTame(ZDO zdo) => zdo.GetBool(ZDOVars.s_tamed);
 
+        // Read vanilla ZDO progress without instantiating or mutating a wild animal.
+        // Missing timer, full timer and non-tameable prefabs are not eligible.
+        internal static bool TryTamingProgress(ZDO zdo, out int percent)
+        {
+            percent = 0;
+            if (zdo == null || IsTame(zdo)) return false;
+            float remaining = zdo.GetFloat(ZDOVars.s_tameTimeLeft, -1f);
+            if (remaining < 0f || ZNetScene.instance == null) return false;
+            var prefab = ZNetScene.instance.GetPrefab(zdo.GetPrefab());
+            var tameable = prefab != null ? prefab.GetComponent<Tameable>() : null;
+            return tameable != null && TamingProgress.TryPercent(tameable.m_tamingTime, remaining, out percent);
+        }
+
         /// <summary>A short category for logs: tames are told apart from wild creatures.</summary>
         internal static string Category(ZDO zdo)
         {
             var kind = Of(zdo);
             if (kind == Kind.Creature)
             {
-                return IsTame(zdo) ? "tames" : "creatures";
+                return IsTame(zdo) ? "tames" : TryTamingProgress(zdo, out _) ? "taming" : "creatures";
             }
             switch (kind)
             {
@@ -123,8 +136,13 @@ namespace QuanChunkLoader.Core
                 case Kind.UnknownPrefab:
                     return false;
                 case Kind.Creature:
-                    // Tames only when the setting asks; wild creatures only if a phantom-run spawner made them here.
-                    return IsTame(zdo) ? Settings.SimulateTames.Value && FarmSigns.Breeds(zdo.GetSector()) : FarmSigns.HasSpawner(zdo.GetSector()) && zdo.GetBool(PhantomSpawnedKey);
+                    // BREED runs fully tamed animals; TAME only runs persistent animals with saved progress.
+                    // Keep the existing narrowly scoped phantom-spawner exception for wild creatures.
+                    var zone = zdo.GetSector();
+                    if (IsTame(zdo)) return Settings.SimulateTames.Value && FarmSigns.Breeds(zone);
+                    return (Settings.SimulateTaming.Value && FarmSigns.Tames(zone) && zdo.Persistent &&
+                            TryTamingProgress(zdo, out _)) ||
+                           (FarmSigns.HasSpawner(zone) && zdo.GetBool(PhantomSpawnedKey));
                 default:
                     return true;
             }

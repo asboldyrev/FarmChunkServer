@@ -1,3 +1,8 @@
+# 0.4.0 experimental
+- Add named, combinable TAME signs for persistent creatures whose vanilla taming timer has already started; normal feeding, timing and ownership remain unchanged.
+- Add read-only F2 taming progress, grouped by prefab and percentage, with backward-compatible optional RPC data and parser tests.
+- Preserve 0.3.1 icon alignment and existing server/client behavior; no general creature despawn immunity.
+
 # 0.3.0 experimental
 - Sort both lists; localized names and optional icons; folding and panel position.
 - Optional unsaved large-map centre markers.

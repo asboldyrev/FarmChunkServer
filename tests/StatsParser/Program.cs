@@ -1,5 +1,6 @@
 using System;
 using FarmChunkClient;
+using QuanChunkLoader.Core;
 internal static class Program
 {
     private static void Check(bool ok,string name)
@@ -16,5 +17,17 @@ internal static class Program
         Check(data.Farms[0].Name==name && data.Farms[1].Name=="","UTF8 names and invalid record");
         Check(FarmStatsSnapshot.TryParse("Active zones: 0 / 4    Waiting: 0\nPlayers online: 1\n",out var empty)&&empty.Farms.Count==0,"empty farm list");
         Check(!FarmStatsSnapshot.TryParse("invalid",out _),"invalid payload");
+        Check(!data.Farms[0].HasTamingData && data.Farms[0].Taming.Count==0,"old server has no taming extension");
+        var prefab=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("Asksvin"));
+        data.ApplyTaming("-6,-6\t"+prefab+"\t35\t2\n-6,-6\t"+prefab+"\t70\t1\n-6,-6\t-\t-1\t3\n27,27\t%%%\t44\t1\n27,27\t"+prefab+"\t100\t1\n1,2\t"+prefab+"\t22\t1\n");
+        Check(data.Farms[0].HasTamingData && data.Farms[0].Taming.Count==2 && data.Farms[0].Taming[0].Name=="Asksvin" && data.Farms[0].Taming[0].Percent==35 && data.Farms[0].Taming[0].Count==2,"per-progress groups");
+        Check(data.Farms[0].MoreTaming==3 && data.Farms[1].Taming.Count==0,"omitted animals and invalid progress records");
+        data.ApplyTaming("");
+        Check(data.Farms[0].HasTamingData && data.Farms[0].Taming.Count==0 && data.Farms[0].MoreTaming==0,"empty new-server progress clears previous data");
+        Check(!TamingProgress.TryPercent(1800,-1,out _) && !TamingProgress.TryPercent(1800,1800,out _),"missing and not-started timers");
+        Check(TamingProgress.TryPercent(1800,1797,out var first) && first==0,"first successful tick is eligible");
+        Check(TamingProgress.TryPercent(1800,900,out var half) && half==50,"half progress");
+        Check(TamingProgress.TryPercent(1800,0,out var done) && done==99,"not 100 before tamed flag");
+        Check(!TamingProgress.TryPercent(0,0,out _) && !TamingProgress.TryPercent(1800,float.NaN,out _) && !TamingProgress.TryPercent(1800,1801,out _),"invalid durations and timers");
     }
 }

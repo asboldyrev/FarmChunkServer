@@ -1,6 +1,6 @@
 {
   "name": "FarmChunkClient",
-  "version_number": "0.3.1",
+  "version_number": "0.4.0",
   "website_url": "https://github.com/asboldyrev/FarmChunkServer",
   "description": "Zone boundaries, coordinates and optional server farm statistics for Valheim.",
   "dependencies": [

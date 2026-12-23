@@ -120,7 +120,12 @@ namespace FarmChunkClient
                 if(snapshot!=null)
                 {
                     // 0.2.0 has no trailing names field. End-of-package is expected there.
-                    try {snapshot.ApplyNames(result.ReadString());} catch(System.IO.EndOfStreamException) {} catch(System.IO.IOException) {} catch(ArgumentException) {}
+                    try
+                    {
+                        snapshot.ApplyNames(result.ReadString());
+                        snapshot.ApplyTaming(result.ReadString());
+                    }
+                    catch(System.IO.EndOfStreamException) {} catch(System.IO.IOException) {} catch(ArgumentException) {}
                 }
                 lastReply=Time.realtimeSinceStartup;
             }
@@ -176,11 +181,44 @@ namespace FarmChunkClient
             if(n==0 && extra==0 && !showEmpty.Value) return 0;
             return 25+25*Math.Max(1,n)+(extra>0?19:0);
         }
+        private bool ShowTaming(FarmStatsSnapshot.Farm f) =>
+            f.HasTamingData && (f.Taming.Count>0 || f.MoreTaming>0 ||
+                (showEmpty.Value && f.Mode.Split(',').Any(m=>m.Trim().Equals("Tame",StringComparison.OrdinalIgnoreCase))));
+        private float TamingHeight(FarmStatsSnapshot.Farm f) => ShowTaming(f)
+            ? 25+25*Math.Max(1,f.Taming.Count)+(f.MoreTaming>0?19:0) : 0;
+        private void DrawTaming(float x,ref float y,float w,FarmStatsSnapshot.Farm f)
+        {
+            if(!ShowTaming(f)) return;
+            y+=5;
+            GUI.Label(new Rect(x+2,y,w-4,19),"TAMING PROGRESS (WILD SUBSET)",section);
+            y+=20;
+            var entries=f.Taming.OrderByDescending(e=>e.Percent)
+                .ThenBy(e=>assets.Name(e.Name,true,localized.Value),StringComparer.CurrentCultureIgnoreCase).ToArray();
+            if(entries.Length==0) Pair(x,ref y,w,"No started tames","—");
+            else
+            {
+                var rowIcons=icons.Value?entries.Select(e=>assets.Icon(e.Name,true)).ToArray():null;
+                bool reserve=rowIcons!=null && rowIcons.Any(FarmDisplayAssets.CanDrawIcon);
+                for(int i=0;i<entries.Length;i++)
+                {
+                    var e=entries[i];
+                    string label=assets.Name(e.Name,true,localized.Value);
+                    string value=e.Percent+"%"+(e.Count>1?" ×"+e.Count:"");
+                    Pair(x,ref y,w,label,value,reserve?rowIcons[i]:null,reserve);
+                }
+            }
+            if(f.MoreTaming>0)
+            {
+                GUI.Label(new Rect(x+4,y,w-8,19),"+"+f.MoreTaming+" more animals (server limit)",muted);
+                y+=19;
+            }
+        }
         private float FarmHeight(FarmStatsSnapshot.Farm f)
         {
             if(collapsed.Contains(f.Sector)) return 48;
             return 48+(panelMode.Value==PanelMode.Detailed?100:25)
                 +SectionHeight(f.Creatures.Count,f.MoreCreatures)
+                +TamingHeight(f)
                 +SectionHeight((f.Nests>0?1:0)+(f.Geysers>0?1:0),0)
                 +SectionHeight(f.Items.Count,f.MoreItems)+10;
         }
@@ -239,6 +277,7 @@ namespace FarmChunkClient
             }
             else Pair(x,ref y,w,"Objects",f.Objects.ToString());
             Section(x,ref y,w,"CREATURES",Sorted(f.Creatures,true),f.MoreCreatures,true);
+            DrawTaming(x,ref y,w,f);
             var spawners=new System.Collections.Generic.List<FarmStatsSnapshot.Entry>();
             if(f.Nests>0) spawners.Add(new FarmStatsSnapshot.Entry{Name="Greydwarf nests",Count=f.Nests});
             if(f.Geysers>0) spawners.Add(new FarmStatsSnapshot.Entry{Name="Surtling geysers",Count=f.Geysers});

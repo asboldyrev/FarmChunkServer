@@ -10,7 +10,7 @@ namespace QuanChunkLoader.Core
     // Server-only adapter. No new prefabs, client RPCs or fake player objects.
     internal static class FarmSigns
     {
-        [Flags] private enum Mode { None = 0, Farm = 1, Breed = 2, Spawner = 4 }
+        [Flags] private enum Mode { None = 0, Farm = 1, Breed = 2, Spawner = 4, Tame = 8 }
         private static ConfigEntry<int> _max;
         private static ConfigEntry<bool> _enabled;
         private static Dictionary<Vector2s, Mode> _modes = new Dictionary<Vector2s, Mode>();
@@ -47,6 +47,7 @@ namespace QuanChunkLoader.Core
             {
                 case "[FARM]": mode=Mode.Farm;break;
                 case "[BREED]": mode=Mode.Breed;break;
+                case "[TAME]": mode=Mode.Tame;break;
                 case "[SPAWNER]": mode=Mode.Spawner;break;
                 default:return Mode.None;
             }
@@ -162,6 +163,7 @@ namespace QuanChunkLoader.Core
         internal static int MaxZones => _max.Value;
         internal static int WaitingZones => _lastIgnored;
         internal static bool Breeds(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Breed) != 0;
+        internal static bool Tames(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Tame) != 0;
         internal static bool HasSpawner(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Spawner) != 0;
         internal static bool AnyPhantom => _phantoms.Count != 0;
         internal static bool PhantomWithin(Vector3 point, float range)

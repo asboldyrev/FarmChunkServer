@@ -6,13 +6,14 @@ namespace QuanChunkLoader
     internal enum SummaryLevel { Minimal, Normal, Detailed }
     internal static class Settings
     {
-        internal static ConfigEntry<bool> SimulateTames, DespawnProtection, DailyFile, PauseRadiation, SuppressUnreadableNavMesh;
+        internal static ConfigEntry<bool> SimulateTames, SimulateTaming, DespawnProtection, DailyFile, PauseRadiation, SuppressUnreadableNavMesh;
         internal static ConfigEntry<int> EmptyServerMinutes, DaysToKeep, SummaryIntervalSeconds;
         internal static ConfigEntry<LogDetail> Detail;
         internal static ConfigEntry<SummaryLevel> Summary;
         internal static void Bind(ConfigFile config)
         {
             SimulateTames = config.Bind("2 - Tamed Creatures", "Simulate tames in loaded zones", true, "Simulate tames only in BREED zones.");
+            SimulateTaming = config.Bind("2 - Tamed Creatures", "Simulate taming in loaded zones", true, "Continue vanilla taming of already-started persistent creatures in TAME zones only.");
             EmptyServerMinutes = config.Bind("3 - Empty server", "Empty-server window in minutes", 0,
                 new ConfigDescription("Advance the world clock after the last player leaves while a farm zone is active. Zero disables.", new AcceptableValueRange<int>(0, 240)));
             DespawnProtection = config.Bind("5 - Despawn protection", "Despawn protection", false, "Optional server-side protection of drops near stations and active spawners. Existing config values are retained.");

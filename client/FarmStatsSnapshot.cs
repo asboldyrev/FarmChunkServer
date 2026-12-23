@@ -16,6 +16,11 @@ namespace FarmChunkClient
             internal string Name;
             internal int Count;
         }
+        internal sealed class TamingEntry
+        {
+            internal string Name;
+            internal int Percent, Count;
+        }
         internal sealed class Farm
         {
             internal string Sector, Mode, Loaded, Name="";
@@ -23,6 +28,9 @@ namespace FarmChunkClient
             internal int Objects, Owned, Instances, Nests, Geysers, MoreCreatures, MoreItems;
             internal readonly List<Entry> Creatures = new List<Entry>();
             internal readonly List<Entry> Items = new List<Entry>();
+            internal bool HasTamingData;
+            internal long MoreTaming;
+            internal readonly List<TamingEntry> Taming = new List<TamingEntry>();
         }
         private static readonly Regex Header=new Regex(@"^Active zones: (\d+) / (\d+)\s+Waiting: (\d+)$");
         private static readonly Regex Online=new Regex(@"^Players online: (\d+)$");
@@ -70,6 +78,41 @@ namespace FarmChunkClient
                         if(parts[0]==farm.X+","+farm.Z) farm.Name=name;
                 }
                 catch(FormatException) { }
+            }
+        }
+        // Optional field from 0.4.0. A missing field on old servers is not "zero progress".
+        internal void ApplyTaming(string payload)
+        {
+            if(payload==null || payload.Length>64000) return;
+            foreach(var farm in Farms)
+            {
+                farm.HasTamingData=true; farm.MoreTaming=0; farm.Taming.Clear();
+            }
+            foreach(var line in payload.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts=line.Split('\t');
+                if(parts.Length!=4) continue;
+                var farm=Farms.FirstOrDefault(f=>parts[0]==f.X+","+f.Z);
+                if(farm==null || !int.TryParse(parts[2],NumberStyles.Integer,CultureInfo.InvariantCulture,out var percent)) continue;
+                if(parts[1]=="-" && percent==-1)
+                {
+                    if(long.TryParse(parts[3],NumberStyles.None,CultureInfo.InvariantCulture,out var omitted) && omitted>0)
+                        farm.MoreTaming=omitted;
+                    continue;
+                }
+                if(percent<0 || percent>99 || farm.Taming.Count>=16 ||
+                    !int.TryParse(parts[3],NumberStyles.None,CultureInfo.InvariantCulture,out var count) || count<=0) continue;
+                try
+                {
+                    var bytes=Convert.FromBase64String(parts[1]);
+                    if(bytes.Length==0 || bytes.Length>96) continue;
+                    var name=new System.Text.UTF8Encoding(false,true).GetString(bytes);
+                    if(name.Any(c=>char.IsControl(c)||c=='<'||c=='>')) continue;
+                    if(farm.Taming.Any(e=>e.Name==name && e.Percent==percent)) continue;
+                    farm.Taming.Add(new TamingEntry{Name=name,Percent=percent,Count=count});
+                }
+                catch(FormatException) { }
+                catch(System.Text.DecoderFallbackException) { }
             }
         }
         internal static bool TryParse(string body,out FarmStatsSnapshot result)
