@@ -4,7 +4,8 @@ using System.Linq;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
-using FarmChunk.NativeUI;
+using ValheimModCore;
+using ValheimModCore.UI;
 using TMPro;
 using UnityEngine.UI;
 using H = FarmChunkClient.ClientUi;
@@ -18,7 +19,7 @@ namespace FarmChunkClient
         private enum PanelMode { Detailed, Compact }
         private enum PanelPosition { Left, Right }
         private readonly ConfigEntry<PanelPosition> position;
-        private readonly ConfigEntry<int> horizontalOffset, verticalOffset;
+        private readonly ConfigEntry<int> horizontalOffset, verticalOffset,scale;
         private readonly ConfigEntry<bool> icons, localized, mapPins;
         private readonly HashSet<string> collapsed=new HashSet<string>();
         private readonly FarmDisplayAssets assets=new FarmDisplayAssets();
@@ -54,8 +55,27 @@ namespace FarmChunkClient
             position=config.Bind("Server integration","Panel position",PanelPosition.Right,"Left or right side of the screen.");
             horizontalOffset=config.Bind("Server integration","Panel horizontal offset",18,new ConfigDescription("Distance from side edge.",new AcceptableValueRange<int>(0,500)));
             verticalOffset=config.Bind("Server integration","Panel vertical offset",90,new ConfigDescription("Distance from top edge.",new AcceptableValueRange<int>(0,500)));
-            key=config.Bind("Keys","Server statistics",new KeyboardShortcut(KeyCode.F2),"Toggle the extra server farm panel alongside vanilla F2.");
+            scale=config.Bind("Server integration","Panel scale percent",100,new ConfigDescription("Relative to Core interface scale",new AcceptableValueRange<int>(75,150)));
+            key=config.Bind("Keys","Server statistics",new KeyboardShortcut(KeyCode.F2),"Optional farm panel hotkey; F2 also toggles vanilla debug UI.");
         }
+        internal void Register(ModRegistration registration,SettingsSection keys)
+        {
+            var s=registration.AddSection(()=>H.L("Farm statistics","Статистика ферм","Farmstatistik"));
+            s.AddAction(()=>H.L("Toggle farm statistics window","Открыть / закрыть статистику ферм","Farmstatistik umschalten"),Toggle);
+            s.AddToggle(integration,()=>H.L("Server statistics integration","Интеграция с сервером","Serverstatistik aktivieren"));
+            s.AddChoice(panelMode,()=>H.L("Detail level","Детализация","Detailstufe"),new[]{PanelMode.Detailed,PanelMode.Compact},m=>H.T(m==PanelMode.Detailed?"detailed":"compact"));
+            s.AddToggle(showEmpty,()=>H.L("Show empty sections","Показывать пустые разделы","Leere Abschnitte anzeigen"));
+            s.AddToggle(sortItems,()=>H.L("Sort by quantity","Сортировать по количеству","Nach Anzahl sortieren"));
+            s.AddToggle(localized,()=>H.L("Game-language names","Названия на языке игры","Spielsprachige Namen"));
+            s.AddToggle(icons,()=>H.L("Show icons","Показывать иконки","Symbole anzeigen"));
+            s.AddToggle(mapPins,()=>H.L("Show farms on map","Фермы на карте","Farmen auf Karte"));
+            s.AddChoice(position,()=>H.L("Panel position","Расположение панели","Fensterposition"),new[]{PanelPosition.Left,PanelPosition.Right},p=>p==PanelPosition.Left?H.L("Left","Слева","Links"):H.L("Right","Справа","Rechts"));
+            s.AddSlider(scale,()=>H.L("Panel scale (relative)","Масштаб панели (относительный)","Fenstergröße (relativ)"),75,150,v=>v+"%");
+            s.AddSlider(horizontalOffset,()=>H.L("Horizontal offset","Горизонтальный отступ","Horizontaler Abstand"),0,500,v=>v+" px");
+            s.AddSlider(verticalOffset,()=>H.L("Vertical offset","Вертикальный отступ","Vertikaler Abstand"),0,500,v=>v+" px");
+            keys.AddHotkey("statistics",key,()=>H.L("Toggle farm statistics","Статистика ферм","Farmstatistik umschalten"),Toggle);
+        }
+        private void Toggle(){visible=!visible;dirty=resetScroll=true;}
         private void Reset(ZNet net,ZRpc connection)
         {
             map.Clear();assets.Clear();collapsed.Clear();dirty=resetScroll=true;canvas?.Visible(false);
@@ -83,11 +103,6 @@ namespace FarmChunkClient
                     foreach(var peer in net.GetPeers())
                         if(peer.IsReady() && peer.m_rpc!=null) { connection=peer.m_rpc;break; }
                 if(world!=net || rpc!=connection) Reset(net,connection);
-                if(Chat.instance==null || !Chat.instance.HasFocus())
-                {
-                    if(key.Value.IsDown()) {visible=!visible;dirty=resetScroll=true;}
-                    if(Input.GetKeyDown(KeyCode.Escape)) visible=false;
-                }
                 bool onMap=mapPins.Value && FarmMapPins.LargeOpen();
                 if(!integration.Value || !onMap || !supported || failed || disabled) map.Clear();
                 else map.Sync(snapshot);
@@ -285,7 +300,11 @@ namespace FarmChunkClient
             Ui.Place(window,new Vector2(1,1),new Vector2(1,1),0,0,width,maxHeight);
             U.Vertical(window,U.M.Padding+4);
             var header=U.Stack(window,"Header",0,3);
-            U.Text(header,H.T("title"),TextRole.Title,Tone.Accent,strong:true);
+            var titleRow=U.Row(header,"Title");
+            var title=U.Text(titleRow,H.T("title"),TextRole.Title,Tone.Accent,strong:true);
+            Ui.Flexible(title.rectTransform);
+            var close=U.Button(titleRow,"×",()=>visible=false);
+            Ui.Size((RectTransform)close.transform,U.M.Control,U.M.Control,0);
             statusText=U.Text(header,Status(out var tone),TextRole.Caption,tone);
             U.Rule(header);
             if(supported&&!string.IsNullOrEmpty(body))
@@ -327,7 +346,7 @@ namespace FarmChunkClient
             if(!visible||Player.m_localPlayer==null){canvas?.Visible(false);return;}
             if(canvas==null)canvas=new UiCanvas("FarmChunk statistics",112,true);
             canvas.Visible(true);
-            float factor=canvas.Scale(H.Scale),sw=Screen.width/factor,sh=Screen.height/factor;
+            float factor=canvas.Scale(H.Scale*scale.Value/100f),sw=Screen.width/factor,sh=Screen.height/factor;
             float w=Mathf.Min(U.Theme.WindowWidth,sw-24);
             float top=Mathf.Clamp(verticalOffset.Value/factor,8,Mathf.Max(8,sh-140));
             float maxHeight=Mathf.Min(U.Theme.WindowMaxHeight,sh-top-12);

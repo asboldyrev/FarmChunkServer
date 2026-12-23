@@ -1,9 +1,10 @@
 {
   "name": "FarmChunkClient",
-  "version_number": "0.6.0",
+  "version_number": "0.7.0",
   "website_url": "https://github.com/asboldyrev/FarmChunkServer",
-  "description": "Native Valheim-style HUD, zone boundaries and optional read-only farm statistics. No other UI mod required.",
+  "description": "Chunk HUD and optional farm statistics using ValheimModCore. Client-only.",
   "dependencies": [
-    "denikson-BepInExPack_Valheim-5.4.2360"
+    "denikson-BepInExPack_Valheim-5.4.2360",
+    "asboldyrev-ValheimModCore-0.1.0"
   ]
 }

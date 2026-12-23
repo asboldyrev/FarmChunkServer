@@ -1,6 +1,6 @@
 using System;
 using FarmChunkClient;
-using FarmChunk.NativeUI;
+using ValheimModCore.UI;
 using QuanChunkLoader.Core;
 internal static class Program
 {

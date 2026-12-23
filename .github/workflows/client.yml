@@ -1,8 +1,8 @@
 name: Build FarmChunkClient
 on:
   push:
-    branches: [experimental/client-0.1.0, experimental/0.2.0, experimental/client-0.2.1, experimental/0.3.0, experimental/client-0.3.1, experimental/0.4.0, experimental/client-0.5.0, experimental/client-0.6.0]
-    paths: ['client/**', 'design-system/valheim-native/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', '.github/workflows/client.yml']
+    branches: [experimental/client-0.7.0]
+    paths: ['client/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', '.github/workflows/client.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,25 +11,40 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: asboldyrev/ValheimModCore
+          ref: fe699060a5e4c9f6315a617352b42f10475e77f5
+          path: _core
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Test statistics and native design contracts
-        run: dotnet run --project tests/StatsParser/StatsParser.csproj -c Release
-      - run: dotnet restore client/FarmChunkClient.csproj --configfile src/NuGet.Config
-      - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore
+      - name: Test statistics and shared design
+        run: dotnet run --project tests/StatsParser/StatsParser.csproj -c Release -p:CoreRoot="${{ github.workspace }}/_core"
+      - run: dotnet restore client/FarmChunkClient.csproj --configfile src/NuGet.Config -p:CoreRoot="${{ github.workspace }}/_core"
+      - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore -p:CoreRoot="${{ github.workspace }}/_core"
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.6.0
+          name: FarmChunkClient-0.7.0
           path: |
             client/bin/Release/net462/FarmChunkClient.dll
             client/README.md
             LICENSE
           if-no-files-found: error
-      - name: Build r2modman local package
+      - name: Build r2modman package
         run: python3 client/package_mod.py
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.6.0-r2modman
+          name: FarmChunkClient-0.7.0-r2modman
           path: client/dist/*.zip
+          if-no-files-found: error
+      - name: Package both compatible DLLs for manual local testing
+        run: |
+          mkdir -p local-test/ValheimModCore local-test/FarmChunkClient
+          cp _core/src/bin/Release/net462/ValheimModCore.dll local-test/ValheimModCore/
+          cp client/bin/Release/net462/FarmChunkClient.dll local-test/FarmChunkClient/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Core-0.1.0-FarmChunkClient-0.7.0-local-test
+          path: local-test/
           if-no-files-found: error

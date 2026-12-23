@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
-using FarmChunk.NativeUI;
+using ValheimModCore;
+using ValheimModCore.UI;
 using TMPro;
 using UnityEngine.UI;
 using H = FarmChunkClient.ClientUi;
@@ -12,8 +13,6 @@ namespace FarmChunkClient
 {
     internal sealed class ZonePanel
     {
-        internal enum Style { Compact, ZoneScouter }
-        private readonly ConfigEntry<Style> style;
         private readonly ConfigEntry<float> markerSize;
         private readonly ConfigEntry<bool> vanillaMarker, showY, decimalHeight;
         private float seaLevel;
@@ -22,25 +21,17 @@ namespace FarmChunkClient
         private UnityEngine.UI.Image mapMarker;
         private Minimap lastMap;
         private float nextMarkerLookup;
-        private readonly ConfigEntry<int> top;
-        private readonly ConfigEntry<bool> showGrid, showCounts, showNearest, showMode;
-        private readonly ManualLogSource log;
-        private readonly Dictionary<Vector2s,int> counts = new Dictionary<Vector2s,int>();
-        private readonly List<ZDO> scratch = new List<ZDO>();
+        private readonly ConfigEntry<int> top,scale;
+        private readonly ConfigEntry<bool> showNearest, showMode;
         private Vector3 pos, center, forward;
         private Vector2s zone;
         private int radius;
         private string mode;
-        private float refresh;
-        private bool countFailed, ready;
-        private ZDOMan lastManager;
+        private bool ready;
         internal ZonePanel(ConfigFile config, ManualLogSource logger)
         {
-            log = logger;
-            style = config.Bind("Panel","Style",Style.Compact,"Compact or ZoneScouter.");
+            scale=config.Bind("Panel","Scale percent",100,new ConfigDescription("Relative to Core interface scale",new AcceptableValueRange<int>(75,150)));
             top = config.Bind("Panel","Top offset",20,new ConfigDescription("Distance from screen top in pixels.",new AcceptableValueRange<int>(0,400)));
-            showGrid = config.Bind("Panel","Show sector grid",true,"Show neighbouring sector cells in ZoneScouter style.");
-            showCounts = config.Bind("Panel","Show ZDO counts",true,"Show locally known ZDO counts, not authoritative server totals.");
             showNearest = config.Bind("Panel","Highlight nearest edge",true,"Highlight nearest boundary in Compact style.");
             markerSize = config.Bind("Panel","Player marker size",20f,new ConfigDescription("Arrow size in panel pixels.",new AcceptableValueRange<float>(10f,32f)));
             vanillaMarker = config.Bind("Panel","Use vanilla player marker",true,"Reuse the minimap player arrow when available; otherwise draw a yellow arrow.");
@@ -49,19 +40,19 @@ namespace FarmChunkClient
             showMode = config.Bind("Panel","Show display mode",true,"Show render mode and grid size in Compact style.");
         }
 
-        internal void Cycle()
+        internal void Register(ModRegistration registration)
         {
-            style.Value = style.Value == Style.Compact ? Style.ZoneScouter : Style.Compact;
-            refresh = 0f;
+            var s=registration.AddSection(()=>H.L("Chunk HUD","Панель чанка","Zonen-HUD"));
+            s.AddSlider(scale,()=>H.L("Panel scale (relative)","Масштаб панели (относительный)","HUD-Größe (relativ)"),75,150,v=>v+"%");
+            s.AddSlider(top,()=>H.L("Top offset","Отступ сверху","Oberer Abstand"),0,400,v=>v+" px");
+            s.AddToggle(showNearest,()=>H.L("Highlight nearest edge","Выделять ближайшую границу","Nächste Grenze hervorheben"));
+            s.AddToggle(showY,()=>H.L("Show world height Y","Показывать координату Y","Welt-Y anzeigen"));
+            s.AddToggle(decimalHeight,()=>H.L("Decimal height","Дробная высота","Höhe mit Dezimalstelle"));
+            s.AddToggle(showMode,()=>H.L("Show grid settings","Показывать параметры сетки","Gitterdaten anzeigen"));
+            s.AddToggle(vanillaMarker,()=>H.L("Use game player marker","Использовать игровой указатель","Spielermarker verwenden"));
+            s.AddSlider(markerSize,()=>H.L("Marker size","Размер указателя","Markergröße"),10f,32f,v=>v.ToString("0"));
         }
-
-        internal void Reset()
-        {
-            ready = false;
-            canvas?.Visible(false);
-            counts.Clear();
-            refresh = 0f;
-        }
+        internal void Reset(){ready=false;canvas?.Visible(false);}
 
         internal void Update(Player player, Vector2s nextZone, int nextRadius, string nextMode)
         {
@@ -82,55 +73,15 @@ namespace FarmChunkClient
                 }
                 catch (Exception) { /* unavailable in this game version; do not invent sea level */ }
             }
-            if (!ready || !zone.Equals(nextZone) || radius != nextRadius) refresh = 0f;
-            zone = nextZone;
-            center = ZoneSystem.GetZonePos(zone);
-            radius = nextRadius;
-            mode = nextMode;
-            ready = true;
-            if (lastManager != ZDOMan.instance)
-            {
-                lastManager = ZDOMan.instance;
-                countFailed = false;
-                refresh = 0f;
-                counts.Clear();
-            }
-            if (style.Value != Style.ZoneScouter || !showCounts.Value || countFailed || lastManager == null) return;
-            if (Time.unscaledTime < refresh) return;
-            refresh = Time.unscaledTime + 1f;
-            try
-            {
-                counts.Clear();
-                int r = showGrid.Value ? radius : 0;
-                for (int x=-r;x<=r;x++)
-                for (int z=-r;z<=r;z++)
-                {
-                    var sector = new Vector2s(zone.x+x,zone.y+z);
-                    scratch.Clear();
-                    lastManager.FindSectorObjects(sector,new SimulationDistance(0,0),scratch);
-                    int n=0;
-                    foreach (var obj in scratch)
-                        if (obj != null && obj.GetSector().Equals(sector)) n++;
-                    counts[sector]=n;
-                }
-            }
-            catch(Exception e)
-            {
-                counts.Clear();
-                countFailed=true;
-                log.LogWarning("Panel ZDO counts unavailable: "+e.Message);
-            }
+            zone=nextZone;center=ZoneSystem.GetZonePos(zone);radius=nextRadius;mode=nextMode;ready=true;
         }
-
-        private string Count(Vector2s sector) => counts.TryGetValue(sector,out var n) ? n.ToString() : "—";
 
         private UiCanvas canvas;
         private RectTransform window,marker;
         private Image playerImage;
         private Image[] edges;
         private TextMeshProUGUI[] directions;
-        private TextMeshProUGUI sectorText,heightText,absoluteText,typeText,sizeText,xText,yText,zText,countText;
-        private readonly Dictionary<Vector2s,TextMeshProUGUI> gridLabels=new Dictionary<Vector2s,TextMeshProUGUI>();
+        private TextMeshProUGUI sectorText,heightText,absoluteText,typeText,sizeText;
         private string revision="";
         private float nextDisplay;
         private Ui U=>H.UI;
@@ -187,45 +138,14 @@ namespace FarmChunkClient
                 Tile(info,H.T("grid.size"),out sizeText);
             }
         }
-        private void BuildClassic()
-        {
-            U.Vertical(window,U.M.Padding+4);
-            var coords=U.Row(window,"Coordinates");
-            Tile(coords,"X",out xText);Tile(coords,"Y",out yText);Tile(coords,"Z",out zText);
-            var info=U.Row(window,"Sector");
-            Tile(info,H.T("sector"),out sectorText);
-            if(showCounts.Value)Tile(info,H.T("zdo"),out countText);
-            if(!showGrid.Value||radius==0)return;
-            int n=2*radius+1;
-            for(int row=0;row<n;row++)
-            {
-                var line=U.Row(window,"Grid row",3);
-                for(int col=0;col<n;col++)
-                {
-                    var sector=new Vector2s(zone.x+row-radius,zone.y+col-radius);
-                    bool here=sector.Equals(zone);
-                    var cell=U.Panel(line,"Sector cell",here?Surface.Button:Surface.Card);Ui.Flexible(cell);U.Vertical(cell,3,2);
-                    if(here)U.Rule(cell,Tone.Accent);
-                    if(showCounts.Value)
-                    {
-                        var count=U.Text(cell,"",TextRole.Data,here?Tone.Accent:Tone.Ink,TextAlignmentOptions.Center,false,true);
-                        Ui.Size(count.rectTransform,h:U.M.Row);
-                        gridLabels[sector]=count;
-                    }
-                    var coord=U.Text(cell,sector.x+","+sector.y,TextRole.Caption,here?Tone.Accent:Tone.Muted,TextAlignmentOptions.Center,false);
-                    Ui.Size(coord.rectTransform,h:20);
-                }
-            }
-        }
         private void Build(float width)
         {
             Ui.Clear(canvas.Root);
-            gridLabels.Clear();
             marker=null;playerImage=null;edges=null;directions=null;
-            sectorText=heightText=absoluteText=typeText=sizeText=xText=yText=zText=countText=null;
+            sectorText=heightText=absoluteText=typeText=sizeText=null;
             window=U.Panel(canvas.Root,"Zone information",Surface.Window,H.Alpha);
             Ui.Place(window,new Vector2(.5f,1),new Vector2(.5f,1),0,0,width,250);
-            if(style.Value==Style.Compact)BuildCompact();else BuildClassic();
+            BuildCompact();
             RefreshView();
             Canvas.ForceUpdateCanvases();LayoutRebuilder.ForceRebuildLayoutImmediate(window);
             window.sizeDelta=new Vector2(width,Mathf.Max(80,LayoutUtility.GetPreferredHeight(window)));
@@ -235,13 +155,6 @@ namespace FarmChunkClient
         private void RefreshView()
         {
             Ui.Set(sectorText,zone.x+", "+zone.y);
-            if(style.Value==Style.ZoneScouter)
-            {
-                Ui.Set(xText,pos.x.ToString("0"));Ui.Set(yText,pos.y.ToString("0"));Ui.Set(zText,pos.z.ToString("0"));
-                Ui.Set(countText,Count(zone));
-                foreach(var e in gridLabels)Ui.Set(e.Value,Count(e.Key));
-                return;
-            }
             Ui.Set(heightText,seaLevelKnown?HeightNumber(pos.y-seaLevel,true)+" "+H.T("unit.m"):"—");
             Ui.Set(absoluteText,"Y: "+HeightNumber(pos.y,false));
             string display=H.T("mode."+(mode??"").ToLowerInvariant());
@@ -276,11 +189,10 @@ namespace FarmChunkClient
             if(!ready||!visible){canvas?.Visible(false);return;}
             if(canvas==null)canvas=new UiCanvas("FarmChunk zone HUD",105,false);
             canvas.Visible(true);
-            float factor=canvas.Scale(H.Scale),sw=Screen.width/factor,sh=Screen.height/factor;
-            float width=Mathf.Min(sw-16,style.Value==Style.ZoneScouter&&radius==2?560:U.Theme.HudWidth);
+            float factor=canvas.Scale(H.Scale*scale.Value/100f),sw=Screen.width/factor,sh=Screen.height/factor;
+            float width=Mathf.Min(sw-16,U.Theme.HudWidth);
             if(width<330){canvas.Visible(false);return;}
-            string state=H.Revision+"|"+style.Value+"|"+width+"|"+radius+"|"+showGrid.Value+"|"+showCounts.Value+"|"+showY.Value+"|"+showMode.Value+
-                (style.Value==Style.ZoneScouter?"|"+zone.x+","+zone.y:"");
+            string state=H.Revision+"|"+width+"|"+showY.Value+"|"+showMode.Value;
             if(window==null||revision!=state)
             {
                 Build(width);revision=state;nextDisplay=0;

@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework></PropertyGroup>
-  <ItemGroup><Compile Include="../../client/FarmStatsSnapshot.cs" Link="FarmStatsSnapshot.cs" /><Compile Include="../../src/Core/TamingProgress.cs" Link="TamingProgress.cs" /><Compile Include="../../client/ClientLabels.cs" Link="ClientLabels.cs" /><Compile Include="../../design-system/valheim-native/Design.cs" Link="Design.cs" /></ItemGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><CoreRoot Condition="'$(CoreRoot)' == ''">../../../ValheimModCore</CoreRoot></PropertyGroup>
+  <ItemGroup><Compile Include="../../client/FarmStatsSnapshot.cs" Link="FarmStatsSnapshot.cs" /><Compile Include="../../src/Core/TamingProgress.cs" Link="TamingProgress.cs" /><Compile Include="../../client/ClientLabels.cs" Link="ClientLabels.cs" /><Compile Include="$(CoreRoot)/src/UI/Design.cs" Link="Design.cs" /></ItemGroup>
 </Project>

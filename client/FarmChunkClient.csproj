@@ -4,12 +4,13 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>FarmChunkClient</AssemblyName>
     <RootNamespace>FarmChunkClient</RootNamespace>
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
+    <CoreRoot Condition="'$(CoreRoot)' == ''">../../ValheimModCore</CoreRoot>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../design-system/valheim-native/*.cs" Link="NativeUI/%(Filename)%(Extension)" />
+    <ProjectReference Include="$(CoreRoot)/src/ValheimModCore.csproj" Private="false" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="Pfhoenix.Valheim.ModProjectReferences" Version="1.0.26" PrivateAssets="all" />
     <PackageReference Include="HarmonyX" Version="2.10.2" PrivateAssets="all" />

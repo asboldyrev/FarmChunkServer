@@ -4,14 +4,19 @@ using BepInEx;
 using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.Rendering;
+using ValheimModCore;
+using H = FarmChunkClient.ClientUi;
 
 namespace FarmChunkClient
 {
-    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.6.0")]
+    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.7.0")]
+    [BepInDependency(ModCore.Guid, ModCore.Version)]
     public sealed class ZoneOverlay : BaseUnityPlugin
     {
         private enum Display { Ground, Walls, Corners }
-        private ConfigEntry<KeyboardShortcut> toggle, cycle, grid, panelKey;
+        private ConfigEntry<KeyboardShortcut> toggle;
+        private ModRegistration registration;
+        private ConfigEntry<bool> boundaries;
         private ZonePanel panel;
         private ServerStatsPanel stats;
         private ConfigEntry<Display> mode;
@@ -22,62 +27,64 @@ namespace FarmChunkClient
         private readonly List<LineRenderer> lines = new List<LineRenderer>();
         private GameObject root;
         private Material material;
-        private bool visible;
         private float next;
         private Vector2s current;
-        private string label = "";
         private bool failed;
 
         private void Awake()
         {
             if (Application.isBatchMode) { enabled = false; return; }
-            ClientUi.Bind(Config);
-            toggle = Config.Bind("Keys", "Toggle", new KeyboardShortcut(KeyCode.F6), "Show or hide zone boundaries.");
-            cycle = Config.Bind("Keys", "Cycle mode", new KeyboardShortcut(KeyCode.F7), "Cycle ground lines, wall outlines, corner posts.");
-            grid = Config.Bind("Keys", "Cycle grid", new KeyboardShortcut(KeyCode.F8), "Cycle 1x1, 3x3, 5x5 zones.");
+            if(!ModCore.Ready){enabled=false;Logger.LogError("ValheimModCore not ready");return;}
+            // New key, intentionally not the old F6 binding. No shortcut by default.
+            toggle = Config.Bind("Keys","Toggle boundaries",new KeyboardShortcut(KeyCode.None),"Optional shortcut to toggle world boundaries.");
+            boundaries = Config.Bind("Display","Show boundaries",false,"Show world-space chunk boundaries.");
             mode = Config.Bind("Display", "Mode", Display.Ground);
             radius = Config.Bind("Display", "Grid radius", 0, new ConfigDescription("0 = current zone only; 1 = 3x3; 2 = 5x5.", new AcceptableValueRange<int>(0, 2)));
             height = Config.Bind("Display", "Wall height", 8f, new ConfigDescription("Height of posts and wall outlines in metres.", new AcceptableValueRange<float>(1f, 30f)));
             width = Config.Bind("Display", "Line width", 0.13f, new ConfigDescription("World-space line width in metres.", new AcceptableValueRange<float>(0.03f, 0.5f)));
-            coordinates = Config.Bind("Display", "Show coordinates", true);
+            coordinates = Config.Bind("Display", "Show chunk HUD", true,"Show the compass and sector information independently of world boundaries.");
             color = Config.Bind("Display", "Color", new Color(0.25f, 1f, 0.65f, 0.9f));
-            panelKey = Config.Bind("Keys", "Cycle panel", new KeyboardShortcut(KeyCode.F9), "Switch Compact and ZoneScouter panels.");
             panel = new ZonePanel(Config, Logger);
             stats = new ServerStatsPanel(Config, Logger);
-            Logger.LogInfo("FarmChunkClient 0.6.0 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
+            registration=ModCore.RegisterMod("local.valheim.farmchunkclient","FarmChunk");
+            var section=registration.AddSection(()=>H.L("Chunk display","Отображение чанков","Zonenanzeige"));
+            section.AddToggle(boundaries,()=>H.L("Show boundaries in world","Показывать границы в мире","Grenzen in der Welt"));
+            section.AddToggle(coordinates,()=>H.L("Show chunk HUD","Показывать панель чанка","Zonen-HUD anzeigen"));
+            section.AddChoice(mode,()=>H.L("Boundary type","Тип границ","Grenztyp"),new[]{Display.Ground,Display.Walls,Display.Corners},m=>H.T("mode."+m.ToString().ToLowerInvariant()));
+            section.AddChoice(radius,()=>H.L("Grid size","Размер сетки","Gittergröße"),new[]{0,1,2},r=>(r*2+1)+" × "+(r*2+1));
+            section.AddSlider(height,()=>H.L("Wall height","Высота стен","Wandhöhe"),1f,30f,v=>v.ToString("0.0")+" m");
+            section.AddSlider(width,()=>H.L("Line width","Толщина линий","Linienbreite"),.03f,.5f,v=>v.ToString("0.00")+" m");
+            var keys=registration.AddSection(()=>H.L("Hotkeys","Горячие клавиши","Tastenkürzel"));
+            keys.AddHotkey("boundaries",toggle,()=>H.L("Toggle boundaries","Переключить границы","Grenzen umschalten"),()=>boundaries.Value=!boundaries.Value);
+            panel.Register(registration);
+            stats.Register(registration,keys);
+            boundaries.SettingChanged+=(s,e)=>next=0;
+            radius.SettingChanged+=(s,e)=>next=0;
+            mode.SettingChanged+=(s,e)=>next=0;
+            width.SettingChanged+=(s,e)=>next=0;
+            height.SettingChanged+=(s,e)=>next=0;
+            color.SettingChanged+=(s,e)=>next=0;
+            Logger.LogInfo("FarmChunkClient 0.7.0 ready; settings via ValheimModCore.");
         }
 
         private void Update()
         {
             stats?.Update();
-            var player = Player.m_localPlayer;
-            if (player == null || ZoneSystem.instance == null)
-            {
-                Hide(); return;
-            }
-            if (Chat.instance != null && Chat.instance.HasFocus()) return;
-            if (toggle.Value.IsDown()) { visible = !visible; next = 0f; }
-            if (cycle.Value.IsDown() && visible) { mode.Value = (Display)(((int)mode.Value + 1) % 3); next = 0f; }
-            if (grid.Value.IsDown() && visible) { radius.Value = (radius.Value + 1) % 3; next = 0f; }
-            if (panelKey.Value.IsDown()) panel.Cycle();
-            if (!visible || failed) { Hide(); return; }
+            var player=Player.m_localPlayer;
+            if(player==null||ZoneSystem.instance==null){HideLines();panel?.Reset();return;}
             try
             {
-                var pos = player.transform.position;
-                var zone = ZoneSystem.GetZone(pos);
-                if (!zone.Equals(current)) next = 0f;
-                current = zone;
-                panel.Update(player, zone, radius.Value, mode.Value.ToString());
-                var center = ZoneSystem.GetZonePos(zone);
-                label = $"Zone {zone.x}, {zone.y} | {mode.Value} | {radius.Value * 2 + 1}x{radius.Value * 2 + 1}\nW {pos.x - center.x + 32f:0.0} m   E {center.x + 32f - pos.x:0.0} m   S {pos.z - center.z + 32f:0.0} m   N {center.z + 32f - pos.z:0.0} m";
-                if (Time.unscaledTime < next) return;
-                next = Time.unscaledTime + 1f;
-                Rebuild();
+                var zone=ZoneSystem.GetZone(player.transform.position);
+                if(!zone.Equals(current))next=0;
+                current=zone;
+                if(coordinates.Value)panel.Update(player,zone,radius.Value,mode.Value.ToString());else panel.Reset();
+                if(!boundaries.Value||failed){HideLines();return;}
+                if(Time.unscaledTime<next)return;
+                next=Time.unscaledTime+1f;Rebuild();
             }
-            catch (Exception ex) { failed = true; Hide(); Logger.LogError(ex); }
+            catch(Exception ex){failed=true;HideLines();Logger.LogError(ex);}
         }
-
-        private void Hide() { if (root != null) root.SetActive(false); next = 0f; label = ""; panel?.Reset(); }
+        private void HideLines(){if(root!=null)root.SetActive(false);next=0;}
 
         private void EnsureRoot()
         {
@@ -181,7 +188,7 @@ namespace FarmChunkClient
             try
             {
                 stats?.Render();
-                panel?.Render(visible&&!failed&&coordinates.Value&&!string.IsNullOrEmpty(label)&&Player.m_localPlayer!=null);
+                panel?.Render(coordinates.Value&&Player.m_localPlayer!=null);
             }
             catch(Exception e)
             {
@@ -196,7 +203,7 @@ namespace FarmChunkClient
             panel?.Dispose();
             if (root != null) Destroy(root);
             if (material != null) Destroy(material);
-            ClientUi.Dispose();
+            registration?.Dispose();
         }
     }
 }
