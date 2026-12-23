@@ -127,7 +127,7 @@ namespace FarmChunkClient
             var matrix=GUI.matrix;var oldColor=GUI.color;var content=GUI.contentColor;var bg=GUI.backgroundColor;
             try
             {
-                float w=style.Value==Style.Compact?H.S("window-w"):radius>=2?H.S("window-w-wide"):H.S("window-w");
+                float w=style.Value==Style.Compact?H.S("window-w-wide"):radius>=2?H.S("window-w-wide"):H.S("window-w");
                 float h=style.Value==Style.Compact?CompactHeight():ClassicHeight();
                 float factor=Mathf.Min(H.Scale,(Screen.width-16f)/w);
                 factor=Mathf.Min(factor,(Screen.height-16f)/h);
@@ -141,7 +141,7 @@ namespace FarmChunkClient
             finally {GUI.matrix=matrix;GUI.color=oldColor;GUI.contentColor=content;GUI.backgroundColor=bg;}
         }
 
-        private static float TileHeight => 36+2*H.PadY;
+        private static float TileHeight => 40+2*H.PadY;
         private static float DetailTileHeight => TileHeight+17;
         private static float MapSize => 128;
         private static float MapAreaHeight => MapSize+2*H.RowH+2*H.Gap;
@@ -317,7 +317,7 @@ namespace FarmChunkClient
             string Ink(float d)=>IsNearest(d)?"accent-ink":"ink-1";
             string Distance(string key,float d)=>H.T("direction."+key)+" "+d.ToString("0.0")+" "+H.T("unit.m");
             float pad=H.PadX+4;
-            float mapW=Mathf.Max(232,w*.56f);
+            float mapW=Mathf.Max(280,w*.57f);
             float size=MapSize;
             float x=pad+(mapW-pad-size)/2f,y=(h-size)/2f;
             H.Tile(new Rect(x,y,size,size),"surface-1","line-control");

@@ -16,8 +16,11 @@ ROOT = Path(__file__).resolve().parent
 ORIGIN = json.loads((ROOT / "origin.json").read_text(encoding="utf-8"))
 
 def digest(path):
+    result = hashlib.sha256()
     with path.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            result.update(chunk)
+    return result.hexdigest()
 
 def extract_values(node):
     if isinstance(node, dict):
@@ -71,8 +74,12 @@ def main():
                         shutil.copyfileobj(src, out)
         verify(stage)
         stage.rename(target)
+    origin_path = ROOT / "origin.json"
+    recorded = json.loads(origin_path.read_text(encoding="utf-8"))
+    recorded["full_archive_status"] = "imported"
+    origin_path.write_text(json.dumps(recorded, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print("Imported exact design source:", target)
-    print("Review git status; commit only design-system/hearth-ui/upstream/" + ORIGIN["version"])
+    print("Review git status; commit the imported source directory and origin.json.")
 
 if __name__ == "__main__":
     main()

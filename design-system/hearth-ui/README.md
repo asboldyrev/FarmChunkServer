@@ -11,7 +11,7 @@ unchanged under `upstream/1.0.12` before considering the archive migration compl
 ```sh
 python3 design-system/hearth-ui/import_upstream.py /path/to/hearth-ui-1.0.12.tar.gz
 python3 design-system/hearth-ui/import_upstream.py --check
-git add design-system/hearth-ui/upstream/1.0.12
+git add design-system/hearth-ui/upstream/1.0.12 design-system/hearth-ui/origin.json
 git commit -m "Vendor original Hearth UI 1.0.12 design delivery"
 ```
 
@@ -49,3 +49,14 @@ authoritative when making future changes.
 integration is native Unity IMGUI; it does not depend on WebView, HTML, CSS, JS,
 network font loading, or a browser. Original licence notices stay with any
 original design assets; no fonts are bundled in the client DLL in this pass.
+
+## Native font build
+See [client/native-fonts/README.md](../../client/native-fonts/README.md).
+`build_fonts.py` converts and merges the exact original OFL subsets, renames
+reserved derivative font families, checks glyph coverage, then uses a matching
+Unity Editor to produce native Font AssetBundles for the selected platform.
+The standard CI pipeline has no Unity Editor/license, so it does not produce
+these bundles. The mod uses installed fonts or native fallback if absent.
+The runtime source snapshot is checked against the canonical SHA256 derived
+from the actual original tokens.json, even when the archive has not yet been
+imported.

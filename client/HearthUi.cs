@@ -27,6 +27,9 @@ namespace FarmChunkClient
         private static readonly List<Font> ownedFonts=new List<Font>();
         private static readonly HashSet<string> reportedMissing=new HashSet<string>();
         private static AssetBundle fontBundle;
+        private static Font[] bundleFonts=new Font[0];
+        private static readonly Dictionary<GUIStyle,GUIStyle> fallbackStyles=new Dictionary<GUIStyle,GUIStyle>();
+        private static readonly Dictionary<Font,Dictionary<char,bool>> coverage=new Dictionary<Font,Dictionary<char,bool>>();
         private static bool fontBundleChecked;
         private static string[] installed;
         private static float languageRefresh;
@@ -101,26 +104,52 @@ namespace FarmChunkClient
             return role=="display"?HearthTokens.DisplayFont:role=="data"?HearthTokens.DataFont:HearthTokens.TextFont;
         }
         private static string Normalize(string value) => new string((value??"").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
-        private static Font LoadFamily(string family)
+        private static string BundleAlias(string family)
         {
-            if(fonts.TryGetValue(family,out var cached)) return cached;
-            Font found=null;
+            if(family==HearthTokens.DisplayFont) return "HearthDisplay";
+            if(family==HearthTokens.DataFont) return "HearthData";
+            if(family==HearthTokens.VanillaBlendFont) return "HearthBlend";
+            if(family==HearthTokens.TextFont) return "HearthText";
+            return family;
+        }
+        private static void EnsureFontBundle()
+        {
+            if(fontBundleChecked) return;
+            fontBundleChecked=true;
             try
             {
-                if(!fontBundleChecked)
+                var folder=Path.GetDirectoryName(typeof(ZoneOverlay).Assembly.Location);
+                string platform=Application.platform==RuntimePlatform.LinuxPlayer?"linux":
+                    Application.platform==RuntimePlatform.WindowsPlayer?"windows":
+                    Application.platform==RuntimePlatform.OSXPlayer?"macos":"";
+                string specific=Path.Combine(folder,"hearth-fonts-"+platform);
+                string generic=Path.Combine(folder,"hearth-fonts");
+                string path=File.Exists(specific)?specific:File.Exists(generic)?generic:null;
+                if(path!=null)
                 {
-                    fontBundleChecked=true;
-                    var folder=Path.GetDirectoryName(typeof(ZoneOverlay).Assembly.Location);
-                    var path=Path.Combine(folder,"hearth-fonts");
-                    if(File.Exists(path)) fontBundle=AssetBundle.LoadFromFile(path);
-                }
-                if(fontBundle!=null)
-                {
-                    var prefix=Normalize(family);
-                    found=fontBundle.LoadAllAssets<Font>().FirstOrDefault(f=>Normalize(f.name)==prefix || Normalize(f.name)==prefix+"regular");
+                    fontBundle=AssetBundle.LoadFromFile(path);
+                    if(fontBundle!=null)
+                    {
+                        bundleFonts=fontBundle.LoadAllAssets<Font>();
+                        log?.LogInfo("Hearth native font bundle loaded: "+Path.GetFileName(path));
+                    }
                 }
             }
             catch(Exception e) { log?.LogWarning("Hearth native font bundle unavailable: "+e.Message); }
+        }
+        private static Font BundleFamily(string family,bool bold)
+        {
+            EnsureFontBundle();
+            string alias=Normalize(BundleAlias(family)),original=Normalize(family);
+            string suffix=bold?"bold":"regular";
+            return bundleFonts.FirstOrDefault(f=>
+                Normalize(f.name)==alias+suffix || Normalize(f.name)==original+suffix ||
+                (!bold && (Normalize(f.name)==alias || Normalize(f.name)==original)));
+        }
+        private static Font LoadFamily(string family)
+        {
+            if(fonts.TryGetValue(family,out var cached)) return cached;
+            Font found=BundleFamily(family,false);
             if(found==null)
             {
                 try
@@ -140,22 +169,54 @@ namespace FarmChunkClient
             fonts[family]=found;
             return found;
         }
-        private static Font FontFor(string role)
+        private static Font FontFor(string role,bool strong,out bool nativeBold)
         {
-            var f=LoadFamily(Family(role));
+            nativeBold=false;
+            string family=Family(role);
+            var f=strong?BundleFamily(family,true):null;
+            if(f!=null) {nativeBold=true;return f;}
+            f=LoadFamily(family);
             if(f==null && role!="data") f=LoadFamily(role=="display"?HearthTokens.DisplayFont:HearthTokens.TextFont);
             if(f==null && role=="display") f=LoadFamily(HearthTokens.TextFont);
             return f!=null?f:GUI.skin.label.font!=null?GUI.skin.label.font:GUI.skin.font;
+        }
+        private static bool Covers(Font font,string value)
+        {
+            if(font==null) return false;
+            if(!coverage.TryGetValue(font,out var chars))
+                coverage[font]=chars=new Dictionary<char,bool>();
+            foreach(char c in value??"")
+            {
+                if(c<128 || char.IsControl(c) || char.IsWhiteSpace(c)) continue;
+                if(!chars.TryGetValue(c,out var has))
+                {
+                    try {has=font.HasCharacter(c);} catch(Exception) {has=false;}
+                    if(chars.Count<4096) chars[c]=has;
+                }
+                if(!has) return false;
+            }
+            return true;
+        }
+        private static GUIStyle ForText(GUIStyle style,string value)
+        {
+            if(style.font==null || Covers(style.font,value)) return style;
+            var fallback=LoadFamily(HearthTokens.TextFont);
+            if(!Covers(fallback,value)) fallback=GUI.skin.label.font!=null?GUI.skin.label.font:GUI.skin.font;
+            if(fallback==null || fallback==style.font) return style;
+            if(fallbackStyles.TryGetValue(style,out var result) && result.font==fallback) return result;
+            result=new GUIStyle(style){font=fallback};fallbackStyles[style]=result;
+            return result;
         }
 
         internal static GUIStyle Style(string role="text",string size="body",string ink="ink-1",TextAnchor anchor=TextAnchor.MiddleLeft,bool strong=false,bool wrap=false)
         {
             string key=CurrentTheme+"|"+Family(role)+"|"+role+"|"+size+"|"+ink+"|"+anchor+"|"+strong+"|"+wrap;
             if(styles.TryGetValue(key,out var result)) return result;
+            var selectedFont=FontFor(role,strong,out var nativeBold);
             result=new GUIStyle(GUI.skin.label)
             {
-                font=FontFor(role), fontSize=HearthTokens.FontSize(size), alignment=anchor,
-                fontStyle=strong?FontStyle.Bold:FontStyle.Normal, richText=false,
+                font=selectedFont, fontSize=HearthTokens.FontSize(size), alignment=anchor,
+                fontStyle=strong&&!nativeBold?FontStyle.Bold:FontStyle.Normal, richText=false,
                 wordWrap=wrap, clipping=TextClipping.Clip,
                 padding=new RectOffset(0,0,0,0), margin=new RectOffset(0,0,0,0),
                 stretchWidth=false, stretchHeight=false
@@ -244,6 +305,7 @@ namespace FarmChunkClient
         internal static void Label(Rect r,string value,GUIStyle style,bool truncate=true)
         {
             if(r.width<=0 || r.height<=0) return;
+            style=ForText(style,value);
             string shown=truncate?Fit(value,style,r.width):value;
             GUI.Label(r,new GUIContent(shown,shown!=value?value:""),style);
         }
@@ -277,7 +339,7 @@ namespace FarmChunkClient
         }
         internal static bool Button(Rect r,string id,string label,string tooltip,PanelFocus focus,bool selected=false)
         {
-            var style=ButtonStyle(selected);
+            var style=ForText(ButtonStyle(selected),label);
             string shown=Fit(label,style,r.width-12);
             GUI.SetNextControlName(id);
             bool clicked=GUI.Button(r,new GUIContent(shown,string.IsNullOrEmpty(tooltip)?label:tooltip),style);
@@ -347,13 +409,13 @@ namespace FarmChunkClient
 
         internal static void Dispose()
         {
-            styles.Clear();masks.Clear();colors.Clear();
+            styles.Clear();masks.Clear();colors.Clear();fallbackStyles.Clear();coverage.Clear();
             foreach(var t in textures.Values) if(t!=null) UnityEngine.Object.Destroy(t);
             textures.Clear();
             foreach(var f in ownedFonts) if(f!=null) UnityEngine.Object.Destroy(f);
             ownedFonts.Clear();fonts.Clear();reportedMissing.Clear();installed=null;
             if(fontBundle!=null) fontBundle.Unload(true);
-            fontBundle=null;fontBundleChecked=false;languageRefresh=0;
+            fontBundle=null;bundleFonts=new Font[0];fontBundleChecked=false;languageRefresh=0;
         }
     }
 }

@@ -1,10 +1,14 @@
 """Generate the native, Unity-independent token projection from Hearth values."""
 import argparse
 import json
+import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 v = json.loads((ROOT / "runtime-values.json").read_text(encoding="utf-8"))
+origin = json.loads((ROOT / "origin.json").read_text(encoding="utf-8"))
+canonical = json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+assert hashlib.sha256(canonical).hexdigest() == origin["runtime_values_canonical_sha256"], "Value snapshot differs from the original Hearth 1.0.12 delivery"
 def lines(keys, f):
     return "\n".join(f(k) for k in keys)
 p = lines(v["color"]["day"], lambda k: f'            case "{k}": return night ? "{v["color"]["night"][k]}" : "{v["color"]["day"][k]}";')
