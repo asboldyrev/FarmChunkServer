@@ -96,20 +96,5 @@ namespace FarmChunkClient
             }
             catch(Exception) { return false; }
         }
-        internal static void DrawIcon(Rect r,Sprite sprite)
-        {
-            if(sprite==null) return;
-            try
-            {
-                if(sprite.packed && sprite.packingRotation!=SpritePackingRotation.None) return;
-                var tex=sprite.texture;var rect=sprite.textureRect;
-                if(tex==null || rect.height<=0 || rect.width<=0) return;
-                float aspect=rect.width/rect.height;
-                if(aspect>1) {float h=r.height/aspect;r.y+=(r.height-h)/2;r.height=h;}
-                else {float w=r.width*aspect;r.x+=(r.width-w)/2;r.width=w;}
-                GUI.DrawTextureWithTexCoords(r,tex,new Rect(rect.x/tex.width,rect.y/tex.height,rect.width/tex.width,rect.height/tex.height),true);
-            }
-            catch(Exception) { }
-        }
     }
 }

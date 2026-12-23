@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace FarmChunkClient
 {
-    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.5.0")]
+    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.6.0")]
     public sealed class ZoneOverlay : BaseUnityPlugin
     {
         private enum Display { Ground, Walls, Corners }
@@ -31,7 +31,7 @@ namespace FarmChunkClient
         private void Awake()
         {
             if (Application.isBatchMode) { enabled = false; return; }
-            HearthUi.Bind(Config, Logger);
+            ClientUi.Bind(Config);
             toggle = Config.Bind("Keys", "Toggle", new KeyboardShortcut(KeyCode.F6), "Show or hide zone boundaries.");
             cycle = Config.Bind("Keys", "Cycle mode", new KeyboardShortcut(KeyCode.F7), "Cycle ground lines, wall outlines, corner posts.");
             grid = Config.Bind("Keys", "Cycle grid", new KeyboardShortcut(KeyCode.F8), "Cycle 1x1, 3x3, 5x5 zones.");
@@ -44,7 +44,7 @@ namespace FarmChunkClient
             panelKey = Config.Bind("Keys", "Cycle panel", new KeyboardShortcut(KeyCode.F9), "Switch Compact and ZoneScouter panels.");
             panel = new ZonePanel(Config, Logger);
             stats = new ServerStatsPanel(Config, Logger);
-            Logger.LogInfo("FarmChunkClient 0.5.0 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
+            Logger.LogInfo("FarmChunkClient 0.6.0 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
         }
 
         private void Update()
@@ -174,11 +174,20 @@ namespace FarmChunkClient
             for(int i=used;i<lines.Count;i++) lines[i].gameObject.SetActive(false);
         }
 
-        private void OnGUI()
+        private bool uiFailed;
+        private void LateUpdate()
         {
-            stats?.Draw();
-            if (!visible || failed || !coordinates.Value || string.IsNullOrEmpty(label) || Player.m_localPlayer == null) return;
-            panel?.Draw();
+            if(uiFailed)return;
+            try
+            {
+                stats?.Render();
+                panel?.Render(visible&&!failed&&coordinates.Value&&!string.IsNullOrEmpty(label)&&Player.m_localPlayer!=null);
+            }
+            catch(Exception e)
+            {
+                // A rendering fault must not interrupt networking or 3D boundary logic.
+                uiFailed=true;stats?.Dispose();panel?.Dispose();Logger.LogError("Native UI disabled: "+e);
+            }
         }
 
         private void OnDestroy()
@@ -187,7 +196,7 @@ namespace FarmChunkClient
             panel?.Dispose();
             if (root != null) Destroy(root);
             if (material != null) Destroy(material);
-            HearthUi.Dispose();
+            ClientUi.Dispose();
         }
     }
 }

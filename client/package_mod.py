@@ -9,9 +9,9 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
-hearth = json.loads((REPO / "design-system/hearth-ui/runtime-values.json").read_text(encoding="utf-8"))["color"]["night"]
+palette = {"surface-1":"171611","surface-2":"25211B","line-strong":"88704A","line-control":"5A4934","accent":"E5BC78"}
 def rgb(key):
-    return tuple(bytes.fromhex(hearth[key][1:]))
+    return tuple(bytes.fromhex(palette[key]))
 version = ET.parse(ROOT / "FarmChunkClient.csproj").findtext(".//Version")
 assert version == manifest["version_number"], "Manifest and assembly versions differ"
 dll = ROOT / "bin" / "Release" / "net462" / "FarmChunkClient.dll"
@@ -44,12 +44,6 @@ def icon():
 dist = ROOT / "dist"
 dist.mkdir(exist_ok=True)
 target = dist / f"asboldyrev-FarmChunkClient-{version}.zip"
-bundles = [ROOT / "native-fonts" / ("hearth-fonts-"+platform) for platform in ("linux","windows","macos")]
-bundles = [p for p in bundles if p.is_file() and p.stat().st_size>0]
-font_licences = sorted((ROOT / "native-fonts/licences").glob("*")) if bundles else []
-if bundles:
-    assert len([p for p in font_licences if p.name.endswith("OFL.txt")]) == 4, "Missing native font license texts"
-    assert any(p.name=="HEARTH-FONT-NOTICE.md" for p in font_licences), "Missing derivative font notice"
 with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as z:
     z.write(ROOT / "manifest.json", "manifest.json")
     z.write(ROOT / "README.md", "README.md")
@@ -57,15 +51,9 @@ with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as z:
     z.write(REPO / "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES.md")
     z.writestr("icon.png", icon())
     z.write(dll, "plugins/FarmChunkClient.dll")
-    for bundle in bundles:
-        z.write(bundle, "plugins/"+bundle.name)
-    for notice in font_licences:
-        z.write(notice, "plugins/hearth-font-licences/"+notice.name)
 with zipfile.ZipFile(target) as z:
     assert z.testzip() is None
     expected = {"manifest.json", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "icon.png", "plugins/FarmChunkClient.dll"}
-    expected.update("plugins/"+p.name for p in bundles)
-    expected.update("plugins/hearth-font-licences/"+p.name for p in font_licences)
     assert set(z.namelist()) == expected
     assert json.loads(z.read("manifest.json"))["version_number"] == version
     assert struct.unpack(">II", z.read("icon.png")[16:24]) == (256, 256)

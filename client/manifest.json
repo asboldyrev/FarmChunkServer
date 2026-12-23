@@ -1,8 +1,8 @@
 {
   "name": "FarmChunkClient",
-  "version_number": "0.5.0",
+  "version_number": "0.6.0",
   "website_url": "https://github.com/asboldyrev/FarmChunkServer",
-  "description": "Native Hearth UI for zone boundaries, coordinates and read-only farm statistics. Optional companion to FarmChunkServer.",
+  "description": "Native Valheim-style HUD, zone boundaries and optional read-only farm statistics. No other UI mod required.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"
   ]

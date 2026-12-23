@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
-using H = FarmChunkClient.HearthUi;
+using FarmChunk.NativeUI;
+using TMPro;
+using UnityEngine.UI;
+using H = FarmChunkClient.ClientUi;
 
 namespace FarmChunkClient
 {
@@ -16,7 +19,6 @@ namespace FarmChunkClient
         private float seaLevel;
         private bool seaLevelKnown;
         private static readonly System.Reflection.FieldInfo WaterLevelField = HarmonyLib.AccessTools.Field(typeof(ZoneSystem), "m_waterLevel");
-        private Texture2D fallbackMarker;
         private UnityEngine.UI.Image mapMarker;
         private Minimap lastMap;
         private float nextMarkerLookup;
@@ -56,6 +58,7 @@ namespace FarmChunkClient
         internal void Reset()
         {
             ready = false;
+            canvas?.Visible(false);
             counts.Clear();
             refresh = 0f;
         }
@@ -121,88 +124,176 @@ namespace FarmChunkClient
 
         private string Count(Vector2s sector) => counts.TryGetValue(sector,out var n) ? n.ToString() : "—";
 
-        internal void Draw()
-        {
-            if(!ready || Event.current.type!=EventType.Repaint) return;
-            var matrix=GUI.matrix;var oldColor=GUI.color;var content=GUI.contentColor;var bg=GUI.backgroundColor;
-            try
-            {
-                float w=style.Value==Style.Compact?H.S("window-w-wide"):radius>=2?H.S("window-w-wide"):H.S("window-w");
-                float h=style.Value==Style.Compact?CompactHeight():ClassicHeight();
-                float factor=Mathf.Min(H.Scale,(Screen.width-16f)/w);
-                factor=Mathf.Min(factor,(Screen.height-16f)/h);
-                if(factor<=0f) return;
-                float topOffset=Mathf.Clamp(top.Value,8,Mathf.Max(8,Screen.height-h*factor-8));
-                GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-w*factor)/2f,topOffset,0),Quaternion.identity,new Vector3(factor,factor,1));
-                GUI.color=GUI.contentColor=GUI.backgroundColor=Color.white;
-                H.Window(new Rect(0,0,w,h));
-                if(style.Value==Style.Compact) Compact(w,h);else Classic(w,h);
-            }
-            finally {GUI.matrix=matrix;GUI.color=oldColor;GUI.contentColor=content;GUI.backgroundColor=bg;}
-        }
+        private UiCanvas canvas;
+        private RectTransform window,marker;
+        private Image playerImage;
+        private Image[] edges;
+        private TextMeshProUGUI[] directions;
+        private TextMeshProUGUI sectorText,heightText,absoluteText,typeText,sizeText,xText,yText,zText,countText;
+        private readonly Dictionary<Vector2s,TextMeshProUGUI> gridLabels=new Dictionary<Vector2s,TextMeshProUGUI>();
+        private string revision="";
+        private float nextDisplay;
+        private Ui U=>H.UI;
 
-        private static float TileHeight => 40+2*H.PadY;
-        private static float DetailTileHeight => TileHeight+17;
-        private static float MapSize => 128;
-        private static float MapAreaHeight => MapSize+2*H.RowH+2*H.Gap;
-        private float CompactHeight()
+        private RectTransform Tile(Transform parent,string label,out TextMeshProUGUI value)
         {
-            float cards=TileHeight+(showY.Value?DetailTileHeight:TileHeight)+H.Gap;
-            if(showMode.Value) cards+=2*(TileHeight+H.Gap);
-            return Mathf.Max(MapAreaHeight,cards)+2*(H.PadY+4);
+            var tile=U.Panel(parent,"Value "+label,Surface.Card);U.Vertical(tile,6,2);Ui.Flexible(tile);
+            U.Text(tile,label,TextRole.Caption,Tone.Muted);
+            value=U.Text(tile,"",TextRole.Data,Tone.Ink,TextAlignmentOptions.MidlineLeft,true,true);
+            return tile;
         }
-        private float ClassicHeight()
+        private TextMeshProUGUI At(Transform parent,float x,float y,float w,float h)
         {
-            bool grid=showGrid.Value && radius>0;
-            int n=2*radius+1;
-            return 2*TileHeight+H.Gap+2*(H.PadY+4)+(grid?H.Gap+n*(2*H.RowH+H.RowGap):0);
+            var text=U.Text(parent,"",TextRole.Caption,Tone.Ink,TextAlignmentOptions.Center,false,true);
+            Ui.Place(text.rectTransform,new Vector2(.5f,.5f),new Vector2(.5f,.5f),x,y,w,h);
+            return text;
         }
-        private static void DataTile(Rect r,string heading,string value,string detail=null,bool active=false)
+        private Image Line(Transform parent,Vector2 a,Vector2 b,Vector2 min,Vector2 max)
         {
-            H.Tile(r,active?"surface-active":"surface-3",active?"line-strong":"line-hairline");
-            float x=r.x+H.PadX,w=r.width-2*H.PadX,y=r.y+H.PadY;
-            H.Label(new Rect(x,y,w,16),heading,H.Style("display","caption","ink-3"));
-            H.Label(new Rect(x,y+17,w,22),value,H.Style("data","h4","ink-1",TextAnchor.MiddleLeft,true));
-            if(!string.IsNullOrEmpty(detail))
-                H.Label(new Rect(x,y+39,w,16),detail,H.Style("data","caption","ink-3"));
+            var r=Ui.Node(parent,"Grid line");r.anchorMin=a;r.anchorMax=b;r.offsetMin=min;r.offsetMax=max;
+            var img=r.gameObject.AddComponent<Image>();img.raycastTarget=false;img.color=U.C(Tone.Border);return img;
         }
-        private void Classic(float w,float h)
+        private void BuildCompact()
         {
-            int n=2*radius+1;
-            bool grid=showGrid.Value && radius>0;
-            float pad=H.PadX+4,y=H.PadY+4,inner=w-2*pad;
-            float third=(inner-2*H.Gap)/3;
-            DataTile(new Rect(pad,y,third,TileHeight),"X",pos.x.ToString("0"));
-            DataTile(new Rect(pad+third+H.Gap,y,third,TileHeight),"Y",pos.y.ToString("0"));
-            DataTile(new Rect(pad+2*(third+H.Gap),y,third,TileHeight),"Z",pos.z.ToString("0"));
-            y+=TileHeight+H.Gap;
-            float half=(inner-H.Gap)/2;
-            DataTile(new Rect(pad,y,showCounts.Value?half:inner,TileHeight),H.T("sector"),zone.x+", "+zone.y,active:true);
-            if(showCounts.Value) DataTile(new Rect(pad+half+H.Gap,y,half,TileHeight),H.T("zdo"),Count(zone));
-            y+=TileHeight+H.Gap;
-            if(!grid) return;
-            float cell=(inner-(n-1)*H.RowGap)/n;
-            // Keep the established ZoneScouter orientation: X down, Z across.
-            for(int row=0;row<n;row++) for(int col=0;col<n;col++)
+            U.Horizontal(window,U.M.Gap,U.M.Padding+3);
+            // Diagram and labels are separate from the information list. North is up.
+            var map=Ui.Node(window,"Sector diagram");Ui.Size(map,236,150,0);
+            var square=U.Panel(map,"Sector boundary",Surface.Track);
+            Ui.Place(square,new Vector2(.5f,.5f),new Vector2(.5f,.5f),0,0,108,108);
+            Line(square,new Vector2(.5f,0),new Vector2(.5f,1),new Vector2(-.5f,0),new Vector2(.5f,0));
+            Line(square,new Vector2(0,.5f),new Vector2(1,.5f),new Vector2(0,-.5f),new Vector2(0,.5f));
+            edges=new[]{
+                Line(square,new Vector2(0,1),new Vector2(1,1),new Vector2(0,-2),Vector2.zero),
+                Line(square,new Vector2(1,0),new Vector2(1,1),new Vector2(-2,0),Vector2.zero),
+                Line(square,Vector2.zero,new Vector2(1,0),Vector2.zero,new Vector2(0,2)),
+                Line(square,Vector2.zero,new Vector2(0,1),Vector2.zero,new Vector2(2,0))
+            };
+            directions=new[]{At(map,0,65,136,20),At(map,87,0,63,38),At(map,0,-65,136,20),At(map,-87,0,63,38)};
+            // E/W labels can wrap if a localized unit is wider than the slot.
+            directions[1].enableWordWrapping=directions[3].enableWordWrapping=true;
+            directions[1].overflowMode=directions[3].overflowMode=TextOverflowModes.Overflow;
+            marker=Ui.Node(square,"Player marker");
+            playerImage=U.Paint(marker,Surface.Marker);playerImage.preserveAspect=true;
+            var info=U.Stack(window,"Sector values",0,3);Ui.Flexible(info);
+            Tile(info,H.T("sector"),out sectorText);
+            var elevation=Tile(info,H.T("height"),out heightText);
+            if(showY.Value)absoluteText=U.Text(elevation,"",TextRole.Caption,Tone.Muted);
+            if(showMode.Value)
             {
-                var sector=new Vector2s(zone.x+row-radius,zone.y+col-radius);
-                bool here=sector.Equals(zone);
-                var r=new Rect(pad+col*(cell+H.RowGap),y+row*(2*H.RowH+H.RowGap),cell,2*H.RowH);
-                H.Tile(r,here?"surface-active":"surface-3",here?"line-strong":"line-hairline");
-                if(here) H.Outline(r,"focus-ring",2,3);
-                var numeric=H.Style("data","body",here?"accent-ink":"ink-1",TextAnchor.MiddleCenter,true);
-                var coord=H.Style("data","caption","ink-3",TextAnchor.MiddleCenter);
-                if(showCounts.Value)
+                var modeRow=U.Row(info,"Display",3);
+                Tile(modeRow,H.T("grid.type"),out typeText);
+                // The two-column list keeps enough width for translated labels;
+                // grid size is below rather than in a cramped second column.
+                Tile(info,H.T("grid.size"),out sizeText);
+            }
+        }
+        private void BuildClassic()
+        {
+            U.Vertical(window,U.M.Padding+4);
+            var coords=U.Row(window,"Coordinates");
+            Tile(coords,"X",out xText);Tile(coords,"Y",out yText);Tile(coords,"Z",out zText);
+            var info=U.Row(window,"Sector");
+            Tile(info,H.T("sector"),out sectorText);
+            if(showCounts.Value)Tile(info,H.T("zdo"),out countText);
+            if(!showGrid.Value||radius==0)return;
+            int n=2*radius+1;
+            for(int row=0;row<n;row++)
+            {
+                var line=U.Row(window,"Grid row",3);
+                for(int col=0;col<n;col++)
                 {
-                    H.Label(new Rect(r.x+3,r.y,r.width-6,H.RowH),Count(sector),numeric);
-                    H.Rule(new Rect(r.x+4,r.y+H.RowH,r.width-8,1));
-                    H.Label(new Rect(r.x+3,r.y+H.RowH,r.width-6,H.RowH),sector.x+","+sector.y,coord);
+                    var sector=new Vector2s(zone.x+row-radius,zone.y+col-radius);
+                    bool here=sector.Equals(zone);
+                    var cell=U.Panel(line,"Sector cell",here?Surface.Button:Surface.Card);Ui.Flexible(cell);U.Vertical(cell,3,2);
+                    if(here)U.Rule(cell,Tone.Accent);
+                    if(showCounts.Value)
+                    {
+                        var count=U.Text(cell,"",TextRole.Data,here?Tone.Accent:Tone.Ink,TextAlignmentOptions.Center,false,true);
+                        Ui.Size(count.rectTransform,h:U.M.Row);
+                        gridLabels[sector]=count;
+                    }
+                    var coord=U.Text(cell,sector.x+","+sector.y,TextRole.Caption,here?Tone.Accent:Tone.Muted,TextAlignmentOptions.Center,false);
+                    Ui.Size(coord.rectTransform,h:20);
                 }
-                else H.Label(new Rect(r.x+3,r.y,r.width-6,r.height),sector.x+","+sector.y,numeric);
             }
         }
+        private void Build(float width)
+        {
+            Ui.Clear(canvas.Root);
+            gridLabels.Clear();
+            marker=null;playerImage=null;edges=null;directions=null;
+            sectorText=heightText=absoluteText=typeText=sizeText=xText=yText=zText=countText=null;
+            window=U.Panel(canvas.Root,"Zone information",Surface.Window,H.Alpha);
+            Ui.Place(window,new Vector2(.5f,1),new Vector2(.5f,1),0,0,width,250);
+            if(style.Value==Style.Compact)BuildCompact();else BuildClassic();
+            RefreshView();
+            Canvas.ForceUpdateCanvases();LayoutRebuilder.ForceRebuildLayoutImmediate(window);
+            window.sizeDelta=new Vector2(width,Mathf.Max(80,LayoutUtility.GetPreferredHeight(window)));
+            Canvas.ForceUpdateCanvases();
+        }
+        private string Distance(string key,float d)=>H.T("direction."+key)+" "+d.ToString("0.0")+" "+H.T("unit.m");
+        private void RefreshView()
+        {
+            Ui.Set(sectorText,zone.x+", "+zone.y);
+            if(style.Value==Style.ZoneScouter)
+            {
+                Ui.Set(xText,pos.x.ToString("0"));Ui.Set(yText,pos.y.ToString("0"));Ui.Set(zText,pos.z.ToString("0"));
+                Ui.Set(countText,Count(zone));
+                foreach(var e in gridLabels)Ui.Set(e.Value,Count(e.Key));
+                return;
+            }
+            Ui.Set(heightText,seaLevelKnown?HeightNumber(pos.y-seaLevel,true)+" "+H.T("unit.m"):"—");
+            Ui.Set(absoluteText,"Y: "+HeightNumber(pos.y,false));
+            string display=H.T("mode."+(mode??"").ToLowerInvariant());
+            Ui.Set(typeText,string.IsNullOrEmpty(display)?mode:display);
+            Ui.Set(sizeText,(radius*2+1)+" × "+(radius*2+1));
+            if(directions==null)return;
+            float west=Mathf.Clamp(pos.x-center.x+32,0,64),south=Mathf.Clamp(pos.z-center.z+32,0,64);
+            float[] distances={64-south,64-west,south,west};
+            string[] keys={"n","e","s","w"};
+            float nearest=Mathf.Min(Mathf.Min(distances[0],distances[1]),Mathf.Min(distances[2],distances[3]));
+            for(int n=0;n<4;n++)
+            {
+                bool near=showNearest.Value&&Mathf.Abs(distances[n]-nearest)<.001f;
+                Ui.Set(directions[n],Distance(keys[n],distances[n]));directions[n].color=U.C(near?Tone.Accent:Tone.Ink);
+                edges[n].color=U.C(near?Tone.Accent:Tone.Border);
+            }
+        }
+        private void UpdateMarker()
+        {
+            if(marker==null||playerImage==null)return;
+            float x=Mathf.Clamp01((pos.x-center.x+32)/64),z=Mathf.Clamp01((pos.z-center.z+32)/64);
+            marker.anchorMin=marker.anchorMax=new Vector2(x,z);marker.pivot=new Vector2(.5f,.5f);
+            marker.anchoredPosition=Vector2.zero;marker.sizeDelta=Vector2.one*markerSize.Value;
+            marker.localRotation=Quaternion.Euler(0,0,-Mathf.Atan2(forward.x,forward.z)*Mathf.Rad2Deg);
+            var source=vanillaMarker.Value?FindMapMarker():null;
+            var sprite=source!=null&&source.sprite!=null?source.sprite:U.Theme.Art(Surface.Marker);
+            if(playerImage.sprite!=sprite)playerImage.sprite=sprite;
+            playerImage.color=source!=null?new Color(source.color.r,source.color.g,source.color.b,1):Color.white;
+        }
+        internal void Render(bool visible)
+        {
+            if(!ready||!visible){canvas?.Visible(false);return;}
+            if(canvas==null)canvas=new UiCanvas("FarmChunk zone HUD",105,false);
+            canvas.Visible(true);
+            float factor=canvas.Scale(H.Scale),sw=Screen.width/factor,sh=Screen.height/factor;
+            float width=Mathf.Min(sw-16,style.Value==Style.ZoneScouter&&radius==2?560:U.Theme.HudWidth);
+            if(width<330){canvas.Visible(false);return;}
+            string state=H.Revision+"|"+style.Value+"|"+width+"|"+radius+"|"+showGrid.Value+"|"+showCounts.Value+"|"+showY.Value+"|"+showMode.Value+
+                (style.Value==Style.ZoneScouter?"|"+zone.x+","+zone.y:"");
+            if(window==null||revision!=state)
+            {
+                Build(width);revision=state;nextDisplay=0;
+            }
+            if(Time.unscaledTime>=nextDisplay){nextDisplay=Time.unscaledTime+.1f;RefreshView();}
+            float h=window.sizeDelta.y;
+            // Keep the entire overlay in bounds even at unusually high interface scales.
+            float topOffset=Mathf.Clamp(top.Value/factor,8,Mathf.Max(8,sh-h-8));
+            Ui.Place(window,new Vector2(.5f,1),new Vector2(.5f,1),0,-topOffset,width,h);
+            UpdateMarker();
+        }
 
-        // The game owns its sprite and texture. Only our fallback texture is allocated and destroyed here.
+        // Game-owned minimap sprite; do not mutate or destroy it.
         private UnityEngine.UI.Image FindMapMarker()
         {
             var map=Minimap.instance;
@@ -224,78 +315,6 @@ namespace FarmChunkClient
             return null;
         }
 
-        private Texture2D Fallback()
-        {
-            if(fallbackMarker!=null) return fallbackMarker;
-            const int n=64;
-            fallbackMarker=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            fallbackMarker.filterMode=FilterMode.Bilinear;
-            fallbackMarker.wrapMode=TextureWrapMode.Clamp;
-            // Upward yellow navigation arrow with a dark outline; supersample edges.
-            var pixels=new Color[n*n];
-            var poly=new[]{new Vector2(32,59),new Vector2(9,8),new Vector2(32,20),new Vector2(55,8)};
-            for(int y=0;y<n;y++) for(int x=0;x<n;x++)
-            {
-                var p=new Vector2(x+.5f,y+.5f);
-                bool inside=false; float distance=100f;
-                for(int i=0,j=poly.Length-1;i<poly.Length;j=i++)
-                {
-                    var u=poly[j]; var v=poly[i]; var d=v-u;
-                    if((u.y>p.y)!=(v.y>p.y) && p.x<(v.x-u.x)*(p.y-u.y)/(v.y-u.y)+u.x) inside=!inside;
-                    distance=Mathf.Min(distance,(p-u-d*Mathf.Clamp01(Vector2.Dot(p-u,d)/d.sqrMagnitude)).magnitude);
-                }
-                float signed=inside?distance:-distance;
-                float alpha=Mathf.Clamp01(signed+2.5f);
-                var c=Color.Lerp(new Color(.12f,.09f,.02f),new Color(1f,.83f,.19f),Mathf.Clamp01(signed-1.5f));
-                c.a=alpha; pixels[y*n+x]=c;
-            }
-            fallbackMarker.SetPixels(pixels);
-            fallbackMarker.Apply(false,true);
-            return fallbackMarker;
-        }
-
-        private void PlayerArrow(Vector2 p)
-        {
-            float size=markerSize.Value;
-            var rect=new Rect(p.x-size/2,p.y-size/2,size,size);
-            var saved=GUI.matrix; var old=GUI.color;
-            try
-            {
-                // Rotate in panel-local space, then apply panel translation/scale. Avoid screen-space pivot helpers.
-                float angle=Mathf.Atan2(forward.x,forward.z)*Mathf.Rad2Deg;
-                GUI.matrix=saved*Matrix4x4.TRS(new Vector3(p.x,p.y,0),Quaternion.Euler(0,0,angle),Vector3.one)*Matrix4x4.Translate(new Vector3(-p.x,-p.y,0));
-                GUI.color=Color.white;
-                if(vanillaMarker.Value)
-                {
-                    try
-                    {
-                        var image=FindMapMarker();
-                        var sprite=image!=null?image.sprite:null;
-                        if(sprite!=null && sprite.texture!=null && (!sprite.packed || sprite.packingRotation==SpritePackingRotation.None))
-                        {
-                            var tex=sprite.texture; var r=sprite.textureRect;
-                            var uv=new Rect(r.x/tex.width,r.y/tex.height,r.width/tex.width,r.height/tex.height);
-                            float aspect=r.width/r.height;
-                            var fit=aspect>=1?new Rect(rect.x,rect.center.y-size/aspect/2,size,size/aspect):new Rect(rect.center.x-size*aspect/2,rect.y,size*aspect,size);
-                            GUI.color=image.color;
-                            GUI.color=new Color(GUI.color.r,GUI.color.g,GUI.color.b,1f);
-                            GUI.DrawTextureWithTexCoords(fit,tex,uv,true);
-                            return;
-                        }
-                    }
-                    catch(Exception) { /* packed/tight sprite or changed game API: use our own marker */ }
-                }
-                GUI.color=Color.white;
-                GUI.DrawTexture(rect,Fallback());
-            }
-            finally { GUI.matrix=saved; GUI.color=old; }
-        }
-
-        internal void Dispose()
-        {
-            if(fallbackMarker!=null) UnityEngine.Object.Destroy(fallbackMarker);
-        }
-
         private string HeightNumber(float value,bool signed)
         {
             // Round before formatting to avoid negative zero.
@@ -306,52 +325,6 @@ namespace FarmChunkClient
             return (signed && rounded>0f?"+":"")+rounded.ToString(format,System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        private void Compact(float w,float h)
-        {
-            float west=Mathf.Clamp(pos.x-center.x+32,0,64);
-            float south=Mathf.Clamp(pos.z-center.z+32,0,64);
-            float east=64-west,north=64-south;
-            float nearest=Mathf.Min(Mathf.Min(west,east),Mathf.Min(south,north));
-            bool IsNearest(float d)=>showNearest.Value && Mathf.Abs(d-nearest)<.001f;
-            string EdgeToken(float d)=>IsNearest(d)?"accent":"line-control";
-            string Ink(float d)=>IsNearest(d)?"accent-ink":"ink-1";
-            string Distance(string key,float d)=>H.T("direction."+key)+" "+d.ToString("0.0")+" "+H.T("unit.m");
-            float pad=H.PadX+4;
-            float mapW=Mathf.Max(280,w*.57f);
-            float size=MapSize;
-            float x=pad+(mapW-pad-size)/2f,y=(h-size)/2f;
-            H.Tile(new Rect(x,y,size,size),"surface-1","line-control");
-            H.Rule(new Rect(x,y,size,2),EdgeToken(north));
-            H.Rule(new Rect(x,y+size-2,size,2),EdgeToken(south));
-            H.Rule(new Rect(x,y,2,size),EdgeToken(west));
-            H.Rule(new Rect(x+size-2,y,2,size),EdgeToken(east));
-            H.Rule(new Rect(x+size/2,y,1,size));
-            H.Rule(new Rect(x,y+size/2,size,1));
-            H.Label(new Rect(x-22,y-H.RowH,size+44,H.RowH),Distance("n",north),H.Style("data","body",Ink(north),TextAnchor.MiddleCenter,true));
-            H.Label(new Rect(pad,y+size/2-H.RowH/2,x-pad-3,H.RowH),Distance("w",west),H.Style("data","caption",Ink(west),TextAnchor.MiddleCenter,true));
-            H.Label(new Rect(x+size+3,y+size/2-H.RowH/2,mapW-x-size-3,H.RowH),Distance("e",east),H.Style("data","caption",Ink(east),TextAnchor.MiddleCenter,true));
-            H.Label(new Rect(x-22,y+size,size+44,H.RowH),Distance("s",south),H.Style("data","body",Ink(south),TextAnchor.MiddleCenter,true));
-            var p=new Vector2(x+west/64*size,y+north/64*size);
-            PlayerArrow(p);
-
-            float cardX=mapW+H.Gap,cardW=w-cardX-pad;
-            float heightCard=showY.Value?DetailTileHeight:TileHeight;
-            float total=TileHeight+heightCard+H.Gap+(showMode.Value?2*(TileHeight+H.Gap):0);
-            float cy=(h-total)/2f;
-            DataTile(new Rect(cardX,cy,cardW,TileHeight),H.T("sector"),zone.x+", "+zone.y);
-            cy+=TileHeight+H.Gap;
-            DataTile(new Rect(cardX,cy,cardW,heightCard),H.T("height"),
-                seaLevelKnown?HeightNumber(pos.y-seaLevel,true)+" "+H.T("unit.m"):"—",
-                showY.Value?"Y: "+HeightNumber(pos.y,false):null);
-            cy+=heightCard+H.Gap;
-            if(showMode.Value)
-            {
-                string key="mode."+(mode??"").ToLowerInvariant();
-                string display=H.T(key);
-                DataTile(new Rect(cardX,cy,cardW,TileHeight),H.T("grid.type"),string.IsNullOrEmpty(display)?mode:display);
-                cy+=TileHeight+H.Gap;
-                DataTile(new Rect(cardX,cy,cardW,TileHeight),H.T("grid.size"),$"{radius*2+1} × {radius*2+1}");
-            }
-        }
+        internal void Dispose(){canvas?.Dispose();canvas=null;}
     }
 }

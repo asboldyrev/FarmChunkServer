@@ -4,12 +4,12 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>FarmChunkClient</AssemblyName>
     <RootNamespace>FarmChunkClient</RootNamespace>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../design-system/hearth-ui/HearthTokens.cs" Link="HearthUI/HearthTokens.cs" />
+    <Compile Include="../design-system/valheim-native/*.cs" Link="NativeUI/%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="Pfhoenix.Valheim.ModProjectReferences" Version="1.0.26" PrivateAssets="all" />
     <PackageReference Include="HarmonyX" Version="2.10.2" PrivateAssets="all" />
