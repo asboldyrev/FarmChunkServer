@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using UnityEngine;
+using H = FarmChunkClient.HearthUi;
 
 namespace FarmChunkClient
 {
@@ -10,9 +11,8 @@ namespace FarmChunkClient
     {
         internal enum Style { Compact, ZoneScouter }
         private readonly ConfigEntry<Style> style;
-        private readonly ConfigEntry<float> scale, opacity, markerSize, cardOpacity;
+        private readonly ConfigEntry<float> markerSize;
         private readonly ConfigEntry<bool> vanillaMarker, showY, decimalHeight;
-        private Texture2D roundedCard;
         private float seaLevel;
         private bool seaLevelKnown;
         private static readonly System.Reflection.FieldInfo WaterLevelField = HarmonyLib.AccessTools.Field(typeof(ZoneSystem), "m_waterLevel");
@@ -32,22 +32,10 @@ namespace FarmChunkClient
         private float refresh;
         private bool countFailed, ready;
         private ZDOMan lastManager;
-        private GUIStyle normal, strong, small;
-        private static readonly Color Gold = new Color(.96f,.83f,.52f);
-        private static readonly Color Blue = new Color(.65f,.83f,1f);
-        private static readonly Color Green = new Color(.72f,.88f,.65f);
-        private static readonly Color White = new Color(.96f,.95f,.91f);
-        private static readonly Color GoldBg = new Color(.43f,.39f,.28f,.83f);
-        private static readonly Color BlueBg = new Color(.28f,.39f,.47f,.83f);
-        private static readonly Color GreenBg = new Color(.32f,.39f,.28f,.83f);
-
         internal ZonePanel(ConfigFile config, ManualLogSource logger)
         {
             log = logger;
             style = config.Bind("Panel","Style",Style.Compact,"Compact or ZoneScouter.");
-            scale = config.Bind("Panel","Scale",1f,new ConfigDescription("Panel scale.",new AcceptableValueRange<float>(.6f,2f)));
-            opacity = config.Bind("Panel","Background opacity",.72f,new ConfigDescription("Background opacity.",new AcceptableValueRange<float>(0f,1f)));
-            cardOpacity = config.Bind("Panel","Card background opacity",1f,new ConfigDescription("Opacity of the map information cards, independent of the panel background.",new AcceptableValueRange<float>(.5f,1f)));
             top = config.Bind("Panel","Top offset",20,new ConfigDescription("Distance from screen top in pixels.",new AcceptableValueRange<int>(0,400)));
             showGrid = config.Bind("Panel","Show sector grid",true,"Show neighbouring sector cells in ZoneScouter style.");
             showCounts = config.Bind("Panel","Show ZDO counts",true,"Show locally known ZDO counts, not authoritative server totals.");
@@ -135,79 +123,82 @@ namespace FarmChunkClient
 
         internal void Draw()
         {
-            if (!ready || Event.current.type != EventType.Repaint) return;
-            if (normal == null)
-            {
-                normal = new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter, fontSize=14, fontStyle=FontStyle.Normal };
-                strong = new GUIStyle(normal) { fontStyle=FontStyle.Bold };
-                small = new GUIStyle(normal) { fontSize=11 };
-            }
-            var matrix=GUI.matrix;
-            var oldColor=GUI.color;
-            var content=GUI.contentColor;
+            if(!ready || Event.current.type!=EventType.Repaint) return;
+            var matrix=GUI.matrix;var oldColor=GUI.color;var content=GUI.contentColor;var bg=GUI.backgroundColor;
             try
             {
-                float w=style.Value==Style.Compact ? 390f : Mathf.Max(290f,(radius*2+1)*78f+20f);
-                float factor=Mathf.Min(scale.Value,(Screen.width-16f)/w);
-                GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-w*factor)/2f,top.Value,0),Quaternion.identity,new Vector3(factor,factor,1));
-                GUI.color=Color.white;
-                GUI.contentColor=Color.white;
-                if (style.Value==Style.Compact) Compact(w); else Classic(w);
+                float w=style.Value==Style.Compact?H.S("window-w"):radius>=2?H.S("window-w-wide"):H.S("window-w");
+                float h=style.Value==Style.Compact?CompactHeight():ClassicHeight();
+                float factor=Mathf.Min(H.Scale,(Screen.width-16f)/w);
+                factor=Mathf.Min(factor,(Screen.height-16f)/h);
+                if(factor<=0f) return;
+                float topOffset=Mathf.Clamp(top.Value,8,Mathf.Max(8,Screen.height-h*factor-8));
+                GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-w*factor)/2f,topOffset,0),Quaternion.identity,new Vector3(factor,factor,1));
+                GUI.color=GUI.contentColor=GUI.backgroundColor=Color.white;
+                H.Window(new Rect(0,0,w,h));
+                if(style.Value==Style.Compact) Compact(w,h);else Classic(w,h);
             }
-            finally { GUI.matrix=matrix; GUI.color=oldColor; GUI.contentColor=content; }
+            finally {GUI.matrix=matrix;GUI.color=oldColor;GUI.contentColor=content;GUI.backgroundColor=bg;}
         }
 
-        private static void Fill(Rect r, Color c)
+        private static float TileHeight => 36+2*H.PadY;
+        private static float DetailTileHeight => TileHeight+17;
+        private static float MapSize => 128;
+        private static float MapAreaHeight => MapSize+2*H.RowH+2*H.Gap;
+        private float CompactHeight()
         {
-            var old=GUI.color; GUI.color=c;
-            GUI.DrawTexture(r,Texture2D.whiteTexture);
-            GUI.color=old;
+            float cards=TileHeight+(showY.Value?DetailTileHeight:TileHeight)+H.Gap;
+            if(showMode.Value) cards+=2*(TileHeight+H.Gap);
+            return Mathf.Max(MapAreaHeight,cards)+2*(H.PadY+4);
         }
-
-        private void Text(Rect r,string value,Color c,GUIStyle font)
+        private float ClassicHeight()
         {
-            font.normal.textColor=new Color(0,0,0,.9f);
-            GUI.Label(new Rect(r.x+1,r.y+1,r.width,r.height),value,font);
-            font.normal.textColor=c;
-            GUI.Label(r,value,font);
+            bool grid=showGrid.Value && radius>0;
+            int n=2*radius+1;
+            return 2*TileHeight+H.Gap+2*(H.PadY+4)+(grid?H.Gap+n*(2*H.RowH+H.RowGap):0);
         }
-
-        private void Card(Rect r,string value,Color bg,Color fg)
+        private static void DataTile(Rect r,string heading,string value,string detail=null,bool active=false)
         {
-            Fill(r,bg);
-            Text(r,value,fg,strong);
+            H.Tile(r,active?"surface-active":"surface-3",active?"line-strong":"line-hairline");
+            float x=r.x+H.PadX,w=r.width-2*H.PadX,y=r.y+H.PadY;
+            H.Label(new Rect(x,y,w,16),heading,H.Style("display","caption","ink-3"));
+            H.Label(new Rect(x,y+17,w,22),value,H.Style("data","h4","ink-1",TextAnchor.MiddleLeft,true));
+            if(!string.IsNullOrEmpty(detail))
+                H.Label(new Rect(x,y+39,w,16),detail,H.Style("data","caption","ink-3"));
         }
-
-        private void Back(float w,float h) => Fill(new Rect(0,0,w,h),new Color(.12f,.13f,.12f,opacity.Value));
-
-        private void Classic(float w)
+        private void Classic(float w,float h)
         {
             int n=2*radius+1;
             bool grid=showGrid.Value && radius>0;
-            float h=grid?83+n*53:80;
-            Back(w,h);
-            float third=(w-28)/3f;
-            Card(new Rect(8,8,third,25),$"{pos.x:0} X",GoldBg,Gold);
-            Card(new Rect(14+third,8,third,25),$"{pos.y:0} Y",BlueBg,Blue);
-            Card(new Rect(20+2*third,8,third,25),$"{pos.z:0} Z",GreenBg,Green);
-            float half=(w-22)/2f;
-            Card(new Rect(8,39,showCounts.Value?half:w-16,25),$"{zone.x},{zone.y}  Sector",GoldBg,Gold);
-            if(showCounts.Value) Card(new Rect(14+half,39,half,25),Count(zone)+"  ZDOs",BlueBg,Blue);
-            if(grid)
+            float pad=H.PadX+4,y=H.PadY+4,inner=w-2*pad;
+            float third=(inner-2*H.Gap)/3;
+            DataTile(new Rect(pad,y,third,TileHeight),"X",pos.x.ToString("0"));
+            DataTile(new Rect(pad+third+H.Gap,y,third,TileHeight),"Y",pos.y.ToString("0"));
+            DataTile(new Rect(pad+2*(third+H.Gap),y,third,TileHeight),"Z",pos.z.ToString("0"));
+            y+=TileHeight+H.Gap;
+            float half=(inner-H.Gap)/2;
+            DataTile(new Rect(pad,y,showCounts.Value?half:inner,TileHeight),H.T("sector"),zone.x+", "+zone.y,active:true);
+            if(showCounts.Value) DataTile(new Rect(pad+half+H.Gap,y,half,TileHeight),H.T("zdo"),Count(zone));
+            y+=TileHeight+H.Gap;
+            if(!grid) return;
+            float cell=(inner-(n-1)*H.RowGap)/n;
+            // Keep the established ZoneScouter orientation: X down, Z across.
+            for(int row=0;row<n;row++) for(int col=0;col<n;col++)
             {
-                float cell=(w-16-(n-1)*5)/n;
-                // Same sector ordering as the provided reference: X down, Z across.
-                for(int row=0;row<n;row++)
-                for(int col=0;col<n;col++)
+                var sector=new Vector2s(zone.x+row-radius,zone.y+col-radius);
+                bool here=sector.Equals(zone);
+                var r=new Rect(pad+col*(cell+H.RowGap),y+row*(2*H.RowH+H.RowGap),cell,2*H.RowH);
+                H.Tile(r,here?"surface-active":"surface-3",here?"line-strong":"line-hairline");
+                if(here) H.Outline(r,"focus-ring",2,3);
+                var numeric=H.Style("data","body",here?"accent-ink":"ink-1",TextAnchor.MiddleCenter,true);
+                var coord=H.Style("data","caption","ink-3",TextAnchor.MiddleCenter);
+                if(showCounts.Value)
                 {
-                    var sector=new Vector2s(zone.x+row-radius,zone.y+col-radius);
-                    float x=8+col*(cell+5), y=71+row*53;
-                    bool here=sector.Equals(zone);
-                    var upper=here?GoldBg:new Color(.22f,.23f,.22f,.76f);
-                    var lower=here?new Color(.40f,.38f,.27f,.95f):new Color(.40f,.41f,.39f,.8f);
-                    if(showCounts.Value) Card(new Rect(x,y,cell,21),Count(sector),upper,here?Gold:White);
-                    Card(new Rect(x,y+(showCounts.Value?22:0),cell,22),$"{sector.x},{sector.y}",lower,White);
+                    H.Label(new Rect(r.x+3,r.y,r.width-6,H.RowH),Count(sector),numeric);
+                    H.Rule(new Rect(r.x+4,r.y+H.RowH,r.width-8,1));
+                    H.Label(new Rect(r.x+3,r.y+H.RowH,r.width-6,H.RowH),sector.x+","+sector.y,coord);
                 }
+                else H.Label(new Rect(r.x+3,r.y,r.width-6,r.height),sector.x+","+sector.y,numeric);
             }
         }
 
@@ -303,43 +294,6 @@ namespace FarmChunkClient
         internal void Dispose()
         {
             if(fallbackMarker!=null) UnityEngine.Object.Destroy(fallbackMarker);
-            if(roundedCard!=null) UnityEngine.Object.Destroy(roundedCard);
-        }
-
-        private Texture2D RoundedCard()
-        {
-            if (roundedCard != null) return roundedCard;
-            const int n=48;
-            const float r=8f;
-            roundedCard=new Texture2D(n,n,TextureFormat.RGBA32,false);
-            roundedCard.filterMode=FilterMode.Bilinear;
-            roundedCard.wrapMode=TextureWrapMode.Clamp;
-            var pixels=new Color[n*n];
-            for(int y=0;y<n;y++) for(int x=0;x<n;x++)
-            {
-                float dx=Mathf.Max(Mathf.Abs(x+.5f-n/2f)-(n/2f-r),0);
-                float dy=Mathf.Max(Mathf.Abs(y+.5f-n/2f)-(n/2f-r),0);
-                pixels[y*n+x]=new Color(1,1,1,Mathf.Clamp01(r+.5f-Mathf.Sqrt(dx*dx+dy*dy)));
-            }
-            roundedCard.SetPixels(pixels);
-            roundedCard.Apply(false,true);
-            return roundedCard;
-        }
-
-        private void InfoCard(Rect rect,string heading,string value,string detail,Color bg,Color fg)
-        {
-            var old=GUI.color;
-            GUI.color=new Color(bg.r*.58f,bg.g*.58f,bg.b*.58f,cardOpacity.Value);
-            GUI.DrawTexture(rect,RoundedCard());
-            GUI.color=old;
-            Text(new Rect(rect.x,rect.y+1,rect.width,15),heading,fg,small);
-            if(string.IsNullOrEmpty(detail))
-                Text(new Rect(rect.x,rect.y+14,rect.width,rect.height-15),value,White,strong);
-            else
-            {
-                Text(new Rect(rect.x,rect.y+14,rect.width,20),value,White,strong);
-                Text(new Rect(rect.x,rect.y+34,rect.width,15),detail,fg,small);
-            }
         }
 
         private string HeightNumber(float value,bool signed)
@@ -352,48 +306,51 @@ namespace FarmChunkClient
             return (signed && rounded>0f?"+":"")+rounded.ToString(format,System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        private void Compact(float w)
+        private void Compact(float w,float h)
         {
-            float h=showMode.Value?190:142;
-            Back(w,h);
             float west=Mathf.Clamp(pos.x-center.x+32,0,64);
             float south=Mathf.Clamp(pos.z-center.z+32,0,64);
             float east=64-west,north=64-south;
             float nearest=Mathf.Min(Mathf.Min(west,east),Mathf.Min(south,north));
-            Color Edge(float d)=>showNearest.Value && Mathf.Abs(d-nearest)<.001f?Gold:White;
-            const float size=112;
-            const float mapWidth=248;
-            float x=(mapWidth-size)/2f,y=(h-size)/2f;
-            Fill(new Rect(x,y,size,size),new Color(.3f,.4f,.3f,.24f));
-            Fill(new Rect(x,y,size,2),Edge(north));
-            Fill(new Rect(x,y+size-2,size,2),Edge(south));
-            Fill(new Rect(x,y,2,size),Edge(west));
-            Fill(new Rect(x+size-2,y,2,size),Edge(east));
-            Fill(new Rect(x+size/2,y,1,size),new Color(1,1,1,.14f));
-            Fill(new Rect(x,y+size/2,size,1),new Color(1,1,1,.14f));
-            Text(new Rect(x-22,y-20,size+44,19),$"N  {north:0.0} m",Edge(north),strong);
-            Text(new Rect(0,y+size/2-11,x-3,22),$"W {west:0.0} m",Edge(west),small);
-            Text(new Rect(x+size+3,y+size/2-11,x-3,22),$"E {east:0.0} m",Edge(east),small);
-            Text(new Rect(x-22,y+size+1,size+44,19),$"S  {south:0.0} m",Edge(south),strong);
-            // Keep the marker centre at its real position, including near zone borders.
+            bool IsNearest(float d)=>showNearest.Value && Mathf.Abs(d-nearest)<.001f;
+            string EdgeToken(float d)=>IsNearest(d)?"accent":"line-control";
+            string Ink(float d)=>IsNearest(d)?"accent-ink":"ink-1";
+            string Distance(string key,float d)=>H.T("direction."+key)+" "+d.ToString("0.0")+" "+H.T("unit.m");
+            float pad=H.PadX+4;
+            float mapW=Mathf.Max(232,w*.56f);
+            float size=MapSize;
+            float x=pad+(mapW-pad-size)/2f,y=(h-size)/2f;
+            H.Tile(new Rect(x,y,size,size),"surface-1","line-control");
+            H.Rule(new Rect(x,y,size,2),EdgeToken(north));
+            H.Rule(new Rect(x,y+size-2,size,2),EdgeToken(south));
+            H.Rule(new Rect(x,y,2,size),EdgeToken(west));
+            H.Rule(new Rect(x+size-2,y,2,size),EdgeToken(east));
+            H.Rule(new Rect(x+size/2,y,1,size));
+            H.Rule(new Rect(x,y+size/2,size,1));
+            H.Label(new Rect(x-22,y-H.RowH,size+44,H.RowH),Distance("n",north),H.Style("data","body",Ink(north),TextAnchor.MiddleCenter,true));
+            H.Label(new Rect(pad,y+size/2-H.RowH/2,x-pad-3,H.RowH),Distance("w",west),H.Style("data","caption",Ink(west),TextAnchor.MiddleCenter,true));
+            H.Label(new Rect(x+size+3,y+size/2-H.RowH/2,mapW-x-size-3,H.RowH),Distance("e",east),H.Style("data","caption",Ink(east),TextAnchor.MiddleCenter,true));
+            H.Label(new Rect(x-22,y+size,size+44,H.RowH),Distance("s",south),H.Style("data","body",Ink(south),TextAnchor.MiddleCenter,true));
             var p=new Vector2(x+west/64*size,y+north/64*size);
             PlayerArrow(p);
 
-            float cardX=mapWidth+4,cardW=w-cardX-8;
-            float heightCard=showY.Value?50:36;
-            float total=36+heightCard+5+(showMode.Value?82:0);
+            float cardX=mapW+H.Gap,cardW=w-cardX-pad;
+            float heightCard=showY.Value?DetailTileHeight:TileHeight;
+            float total=TileHeight+heightCard+H.Gap+(showMode.Value?2*(TileHeight+H.Gap):0);
             float cy=(h-total)/2f;
-            InfoCard(new Rect(cardX,cy,cardW,36),"Sector",$"{zone.x}, {zone.y}",null,GoldBg,Gold);
-            cy+=41;
-            InfoCard(new Rect(cardX,cy,cardW,heightCard),"Height (sea level)",
-                seaLevelKnown?HeightNumber(pos.y-seaLevel,true)+" m":"—",
-                showY.Value?"Y: "+HeightNumber(pos.y,false):null,BlueBg,Blue);
-            cy+=heightCard+5;
+            DataTile(new Rect(cardX,cy,cardW,TileHeight),H.T("sector"),zone.x+", "+zone.y);
+            cy+=TileHeight+H.Gap;
+            DataTile(new Rect(cardX,cy,cardW,heightCard),H.T("height"),
+                seaLevelKnown?HeightNumber(pos.y-seaLevel,true)+" "+H.T("unit.m"):"—",
+                showY.Value?"Y: "+HeightNumber(pos.y,false):null);
+            cy+=heightCard+H.Gap;
             if(showMode.Value)
             {
-                InfoCard(new Rect(cardX,cy,cardW,36),"Grid type",mode,null,GreenBg,Green);
-                cy+=41;
-                InfoCard(new Rect(cardX,cy,cardW,36),"Grid size",$"{radius*2+1} × {radius*2+1}",null,GreenBg,Green);
+                string key="mode."+(mode??"").ToLowerInvariant();
+                string display=H.T(key);
+                DataTile(new Rect(cardX,cy,cardW,TileHeight),H.T("grid.type"),string.IsNullOrEmpty(display)?mode:display);
+                cy+=TileHeight+H.Gap;
+                DataTile(new Rect(cardX,cy,cardW,TileHeight),H.T("grid.size"),$"{radius*2+1} × {radius*2+1}");
             }
         }
     }

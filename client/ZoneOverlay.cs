@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace FarmChunkClient
 {
-    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.4.0")]
+    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.5.0")]
     public sealed class ZoneOverlay : BaseUnityPlugin
     {
         private enum Display { Ground, Walls, Corners }
@@ -31,6 +31,7 @@ namespace FarmChunkClient
         private void Awake()
         {
             if (Application.isBatchMode) { enabled = false; return; }
+            HearthUi.Bind(Config, Logger);
             toggle = Config.Bind("Keys", "Toggle", new KeyboardShortcut(KeyCode.F6), "Show or hide zone boundaries.");
             cycle = Config.Bind("Keys", "Cycle mode", new KeyboardShortcut(KeyCode.F7), "Cycle ground lines, wall outlines, corner posts.");
             grid = Config.Bind("Keys", "Cycle grid", new KeyboardShortcut(KeyCode.F8), "Cycle 1x1, 3x3, 5x5 zones.");
@@ -43,7 +44,7 @@ namespace FarmChunkClient
             panelKey = Config.Bind("Keys", "Cycle panel", new KeyboardShortcut(KeyCode.F9), "Switch Compact and ZoneScouter panels.");
             panel = new ZonePanel(Config, Logger);
             stats = new ServerStatsPanel(Config, Logger);
-            Logger.LogInfo("FarmChunkClient 0.4.0 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
+            Logger.LogInfo("FarmChunkClient 0.5.0 loaded. F6 boundaries, F7 display, F8 grid, F9 panel.");
         }
 
         private void Update()
@@ -186,6 +187,7 @@ namespace FarmChunkClient
             panel?.Dispose();
             if (root != null) Destroy(root);
             if (material != null) Destroy(material);
+            HearthUi.Dispose();
         }
     }
 }

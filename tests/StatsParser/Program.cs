@@ -1,5 +1,6 @@
 using System;
 using FarmChunkClient;
+using HearthUI;
 using QuanChunkLoader.Core;
 internal static class Program
 {
@@ -29,5 +30,13 @@ internal static class Program
         Check(TamingProgress.TryPercent(1800,900,out var half) && half==50,"half progress");
         Check(TamingProgress.TryPercent(1800,0,out var done) && done==99,"not 100 before tamed flag");
         Check(!TamingProgress.TryPercent(0,0,out _) && !TamingProgress.TryPercent(1800,float.NaN,out _) && !TamingProgress.TryPercent(1800,1801,out _),"invalid durations and timers");
+        Check(HearthTokens.Version=="1.0.12","Hearth token version");
+        Check(HearthTokens.Color(Theme.Day,"surface-2")=="#F2EFE9" && HearthTokens.Color(Theme.Night,"surface-2")=="#1E2629","Hearth two palettes");
+        Check(Math.Abs(HearthTokens.PanelAlpha(Theme.Day,0)-.94f)<.0001f && Math.Abs(HearthTokens.PanelAlpha(Theme.Day,10)-.94f)<.0001f,"day panel opacity floor");
+        Check(Math.Abs(HearthTokens.PanelAlpha(Theme.Night,0)-.92f)<.0001f && Math.Abs(HearthTokens.PanelAlpha(Theme.Night,10)-.50f)<.0001f && Math.Abs(HearthTokens.PanelAlpha(Theme.Night,100)-1f)<.0001f,"night panel alpha");
+        Check(HearthTokens.Measure(Density.Regular,"row-h")==30 && HearthTokens.Measure(Density.Compact,"row-h")==24 && HearthTokens.FontSize("body")==15 && HearthTokens.FontSize("caption")==12,"density does not shrink typography");
+        Check(HearthLabels.Complete(),"label dictionary complete");
+        Check(HearthLabels.Get("title","Russian")=="Статистика ферм" && HearthLabels.Get("title","de-DE")=="Farmstatistik" && HearthLabels.Get("title","Polish")=="Farm statistics","label language and fallback");
+        Check(HearthLabels.Get("status.connected","ru",12).Contains("12") && HearthLabels.Get("nonexistent","de")=="","formatted labels and no visible missing keys");
     }
 }

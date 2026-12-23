@@ -1,8 +1,8 @@
 name: Build FarmChunkClient
 on:
   push:
-    branches: [experimental/client-0.1.0, experimental/0.2.0, experimental/client-0.2.1, experimental/0.3.0, experimental/client-0.3.1, experimental/0.4.0]
-    paths: ['client/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', '.github/workflows/client.yml']
+    branches: [experimental/client-0.1.0, experimental/0.2.0, experimental/client-0.2.1, experimental/0.3.0, experimental/client-0.3.1, experimental/0.4.0, experimental/client-0.5.0]
+    paths: ['client/**', 'design-system/hearth-ui/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', '.github/workflows/client.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,13 +14,17 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Test statistics parser
+      - name: Verify native Hearth token projection
+        run: python3 design-system/hearth-ui/generate_runtime.py --check
+      - name: Verify original designer delivery if present
+        run: if [ -d design-system/hearth-ui/upstream/1.0.12 ]; then python3 design-system/hearth-ui/import_upstream.py --check; fi
+      - name: Test statistics and Hearth contracts
         run: dotnet run --project tests/StatsParser/StatsParser.csproj -c Release
       - run: dotnet restore client/FarmChunkClient.csproj --configfile src/NuGet.Config
       - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.4.0
+          name: FarmChunkClient-0.5.0
           path: |
             client/bin/Release/net462/FarmChunkClient.dll
             client/README.md
@@ -30,6 +34,6 @@ jobs:
         run: python3 client/package_mod.py
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.4.0-r2modman
+          name: FarmChunkClient-0.5.0-r2modman
           path: client/dist/*.zip
           if-no-files-found: error

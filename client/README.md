@@ -1,4 +1,4 @@
-# FarmChunkClient 0.4.0 (experimental)
+# FarmChunkClient 0.5.0 (experimental — Hearth UI)
 Standalone local BepInEx 5 plugin. No required server plugin or custom prefabs; optional stats RPC, no changes to world saves.
 Install FarmChunkClient.dll into the local game's BepInEx/plugins/FarmChunkClient directory. Disable ZoneScouter before testing.
 F6 toggles overlay (off at startup), F7 cycles terrain lines / wall outlines / corner posts, F8 cycles 1x1 / 3x3 / 5x5. Current zone edges brighter. Coordinates and distances to edges shown on screen. Settings in BepInEx/config/local.valheim.farmchunkclient.cfg.
@@ -28,3 +28,34 @@ F2 list alignment: each creature/item section reserves the same icon column for 
 
 ## 0.4.0
 F2 shows a TAMING PROGRESS (WILD SUBSET) section for animals with saved vanilla taming progress, grouped by prefab and whole percentage, with quantities where several animals have the same progress. It uses the same localized names, icons and conditional icon column as the other sections. The existing wild count includes these animals; the progress section is a breakdown, not an additional population. Percent is rounded down; 100% is represented by the creature moving into the tamed category. Missing optional data on older servers is not zero progress. The server sends at most 16 groups per sector and the remaining animal count. Actual progress can pause for vanilla reasons; the client does not modify it. Server 0.4.0 is required for this new data; all existing local tools and older stats remain usable.
+
+## 0.5.0 — Native Hearth UI 1.0.12
+
+The client-only branch preserves all existing farm statistics and the server's 0.4.0 RPC protocol. No server update is required. F2, F6, F7, F8 and F9 retain their functions. Map pins remain native temporary Valheim pins. Both local sector-panel styles and the F2 statistics window use native Unity IMGUI components, semantic colors, framed windows, value tiles, list rows, conditional icon columns, expandable cards and progress bars. The 3D terrain lines retain their user-configured color and existing world-space geometry.
+
+Settings in `local.valheim.farmchunkclient.cfg`:
+
+| Section / key | Default | Effect |
+| --- | --- | --- |
+| Interface / Theme | Day | Day or Night |
+| Interface / Density | Regular | Regular or Compact (spacing, not type size) |
+| Interface / LabelLanguage | Auto | Game language; English, Russian, German; English fallback |
+| Interface / InterfaceScale | 100 | 75–200 percent for both panels, with fitting/scrolling on small screens |
+| Panel / PanelOpacity | 0 | theme default, Day 94%, Night 92%; explicit values clamp at Day 94% / Night 50% |
+| Interface / VanillaBlendFont | false | Optional Averia Serif Libre preference instead of the display/body roles |
+
+Old Panel / Scale, Background opacity and Card background opacity keys no longer control rendering; the new shared settings take precedence. Existing position, display, item-name localization, icon, sorting, empty-section, map and hotkey settings remain.
+
+The three font roles are Forum, Spectral and PT Sans. A native Unity font AssetBundle named `hearth-fonts` beside the DLL is supported when its Font assets have the matching family names. Without it, the client tries installed OS fonts and uses the Unity/game GUI font as a fallback; the current package does **not** contain a font bundle. Exact font parity and CJK glyph fallback are therefore not guaranteed. No web technologies or remote font requests are used at runtime.
+
+The F2 panel accepts Tab / Shift+Tab and Enter / Space when the game cursor is visible. Pointer controls continue to work; actual controller integration needs testing. Long text in F2 is truncated with native tooltips; status text wraps. The density setting is independent of Detailed/Compact statistics content mode and the Compact/ZoneScouter local panel layouts.
+
+Design source and native token projection: [../design-system/hearth-ui/README.md](../design-system/hearth-ui/README.md). The original designer archive still needs to be imported unchanged via the supplied verified importer. The web demo is a reference only and must not enter the runtime package.
+
+### Native acceptance checklist
+
+- Check both themes and densities in F2 and both zone panels, including bright snow, dark caves and 1280×800 / 1920×1080.
+- Check scale 75, 100, 125, 150 and 200, panel opacity overrides, long farm names and item names, RU/DE/EN and game-language auto selection.
+- Verify progress groups and old-server fallback; no hidden rows or clipped numeric values, no double-counting wild subsets, mixed/missing icons aligned.
+- Check pointer, scroll, Tab, Enter, collapse, settings toggles, all F6–F9 modes, map pins and reconnecting; check conflicts with game UI and controller.
+- Confirm actual native font assets and glyph coverage. The web screenshots/contrast audit are not evidence of in-game visual acceptance.

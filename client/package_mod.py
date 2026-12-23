@@ -48,6 +48,7 @@ with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as z:
     z.write(REPO / "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES.md")
     z.writestr("icon.png", icon())
     z.write(dll, "plugins/FarmChunkClient.dll")
+    # Native font bundles are not produced by this CI build; do not copy web fonts or demo assets.
 with zipfile.ZipFile(target) as z:
     assert z.testzip() is None
     assert set(z.namelist()) == {"manifest.json", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "icon.png", "plugins/FarmChunkClient.dll"}
