@@ -103,7 +103,8 @@ namespace FarmChunk.NativeUI
             colors.colorMultiplier=1;colors.fadeDuration=.10f;b.colors=colors;
             var text=Text(r,label,TextRole.Body,selected?Tone.Accent:Tone.Ink,TextAlignmentOptions.Center,true,true);
             var group=Vertical(r,0,0);group.padding=new RectOffset(8,8,4,4);
-            Size(r,h:M.Control,flexW:1);Size(text.rectTransform,h:M.Body+4);
+            var element=Size(r,flexW:1);element.minHeight=M.Control;
+            // Let the layout group grow for translated or wrapped button labels.
             b.onClick.AddListener(()=>action());return b;
         }
         internal void Icon(Transform parent,Sprite sprite,bool reserve)

@@ -82,7 +82,7 @@ namespace FarmChunkClient
                 }
                 catch(Exception) { }
             }
-            return state.Length==0?display:display+" ("+HearthUi.T("state."+state)+")";
+            return state.Length==0?display:display+" ("+ClientUi.T("state."+state)+")";
         }
         internal Sprite Icon(string name,bool creature) => Get(Raw(name,creature,out _),creature).Icon;
         internal static bool CanDrawIcon(Sprite sprite)
