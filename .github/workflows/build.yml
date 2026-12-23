@@ -1,7 +1,7 @@
 name: Build FarmChunkServer
 on:
   push:
-    branches: [main, experimental/nuget-build, experimental/0.1.3, experimental/0.2.0, experimental/0.3.0, experimental/0.4.0]
+    branches: [main, experimental/nuget-build, experimental/0.1.3, experimental/0.2.0, experimental/0.3.0, experimental/0.4.0, release/server-0.4.0]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -23,4 +23,11 @@ jobs:
             src/bin/Release/net462/FarmChunkServer.dll
             LICENSE
             THIRD-PARTY-NOTICES.md
+          if-no-files-found: error
+      - name: Package server for Thunderstore
+        run: python3 thunderstore-server/package_mod.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FarmChunkServer-0.4.0-Thunderstore
+          path: thunderstore-server/dist/*.zip
           if-no-files-found: error

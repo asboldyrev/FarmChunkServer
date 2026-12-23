@@ -1,0 +1,9 @@
+{
+  "name": "FarmChunkServer",
+  "version_number": "0.4.0",
+  "website_url": "https://github.com/asboldyrev/FarmChunkServer/tree/release/server-0.4.0",
+  "description": "Dedicated-server chunk loader for Valheim. Use ordinary signs to keep production, breeding, taming and selected spawners running while players are away. No client mod required. Experimental.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}
