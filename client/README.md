@@ -6,7 +6,7 @@ Powered by [ValheimModCore](https://thunderstore.io/c/valheim/p/asboldyrev/Valhe
 
 **FarmChunkServer is optional.** The chunk HUD and world-space boundaries work without a modded server. Farm statistics and farm map pins require a compatible FarmChunkServer installation with statistics sharing enabled. The client does not load chunks, simulate farms or change server gameplay.
 
-Screenshots below show the previous client release; the new shared component styling is similar.
+Version 0.7.4 has been tested in-game by the author, including the shared UI, farm statistics, and the server's `[TAME]` mode. Screenshots below show the previous client release; the new shared component styling is similar.
 
 ## Farm statistics
 
@@ -49,7 +49,7 @@ Install FarmChunkClient with r2modman or Thunderstore Mod Manager. Required clie
 
 For a manual installation, place FarmChunkClient.dll in BepInEx/plugins and install both dependencies separately. Remove older copies of the client DLL before upgrading. No server installation of FarmChunkClient or ValheimModCore is required.
 
-For remote statistics, the dedicated server must run a compatible [FarmChunkServer](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkServer/) version (0.4.0 recommended for taming progress). Earlier v1 responses may provide fewer fields.
+For remote statistics, the dedicated server must run a compatible [FarmChunkServer](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkServer/) version (0.4.0 or a compatible later version for taming progress). Earlier v1 responses may provide fewer fields.
 
 ## In-game settings
 
@@ -71,8 +71,8 @@ Use the General section to change shared interface scale, density, opacity and l
 
 ## Compatibility and support
 
-Client-only BepInEx 5 plugin. No custom prefabs, additional game assets or mandatory server mod. The client does not modify world saves or farm simulation. Statistics are unavailable if the server does not support or allow the RPC. This client update is experimental; compatibility with every game version and third-party UI mod is not guaranteed.
+Client-only BepInEx 5 plugin. No custom prefabs, additional game assets or mandatory server mod. The client does not modify world saves or farm simulation. Statistics are unavailable if the server does not support or allow the RPC. The author confirmed the 0.7.4 client interface and taming progress in game. Compatibility with every game version and third-party UI mod is not guaranteed.
 
-Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/experimental/client-0.7.4) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
+Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/release/client-0.7.4) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
 
 MIT license. See LICENSE and THIRD-PARTY-NOTICES.md. Native UI is supplied by ValheimModCore; no copied third-party UI assets are included.

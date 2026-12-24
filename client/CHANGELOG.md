@@ -1,12 +1,13 @@
 # Changelog
 
-## 0.7.4 — shared UI update
+## 0.7.4 — public shared UI update
 
 - Require ValheimModCore 0.2.1 and use its shared panel, button, icon-button and layout APIs.
 - Use the shared progress control for server-reported taming groups; show the group count separately and percentage once.
 - Update progress bars in place when only progress changes and the displayed group layout stays the same. Rebuild safely for changes to groups or other statistics.
 - Refine spacing in farm statistics and the sector HUD, retaining shared opacity, density, scale and saved preferences.
 - Preserve the existing optional server protocol, map pin integration and plugin GUID. No server update needed.
+- Author confirmed the client UI and displayed taming progress in game, including the server's `[TAME]` mode.
 
 ## 0.7.3 — first public client release
 
