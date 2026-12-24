@@ -1,4 +1,4 @@
-"""Create a local Thunderstore/r2modman package from the compiled client DLL."""
+"""Create a publication-ready Thunderstore/r2modman package from the compiled client DLL."""
 from pathlib import Path
 import json
 import struct
@@ -47,13 +47,14 @@ target = dist / f"asboldyrev-FarmChunkClient-{version}.zip"
 with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as z:
     z.write(ROOT / "manifest.json", "manifest.json")
     z.write(ROOT / "README.md", "README.md")
+    z.write(ROOT / "CHANGELOG.md", "CHANGELOG.md")
     z.write(REPO / "LICENSE", "LICENSE")
     z.write(REPO / "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES.md")
     z.writestr("icon.png", icon())
     z.write(dll, "plugins/FarmChunkClient.dll")
 with zipfile.ZipFile(target) as z:
     assert z.testzip() is None
-    expected = {"manifest.json", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "icon.png", "plugins/FarmChunkClient.dll"}
+    expected = {"manifest.json", "README.md", "CHANGELOG.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "icon.png", "plugins/FarmChunkClient.dll"}
     assert set(z.namelist()) == expected
     assert json.loads(z.read("manifest.json"))["version_number"] == version
     assert struct.unpack(">II", z.read("icon.png")[16:24]) == (256, 256)

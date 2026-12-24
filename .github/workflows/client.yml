@@ -1,7 +1,7 @@
 name: Build FarmChunkClient
 on:
   push:
-    branches: [experimental/client-0.7.3]
+    branches: [experimental/client-0.7.3, release/client-0.7.3]
     paths: ['client/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', '.github/workflows/client.yml']
   workflow_dispatch:
 permissions:
@@ -35,7 +35,7 @@ jobs:
         run: python3 client/package_mod.py
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.7.3-r2modman
+          name: FarmChunkClient-0.7.3-Thunderstore
           path: client/dist/*.zip
           if-no-files-found: error
       - name: Package both compatible DLLs for manual local testing

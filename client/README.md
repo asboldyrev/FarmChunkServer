@@ -1,28 +1,76 @@
-# FarmChunkClient 0.7.3 (experimental — ValheimModCore)
+# FarmChunkClient
 
-Client-only mod; requires ValheimModCore 0.1.2 and BepInEx. FarmChunkServer 0.4.0 does not change and requires no Core. Optional stats RPC v1 and temporary map pins preserved; local tools work without a modded server.
+A client-side chunk visualization and farm monitoring companion for Valheim. See zone boundaries, locate yourself inside a chunk, and optionally view live farm statistics from [FarmChunkServer](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkServer/).
 
-## Install local test build
+Powered by [ValheimModCore](https://thunderstore.io/c/valheim/p/asboldyrev/ValheimModCore/) for native UI, in-game settings and configurable hotkeys.
 
-Remove old FarmChunkClient DLLs. Install both DLLs from the combined local test artifact, under separate folders in BepInEx/plugins. The Thunderstore-formatted client manifest declares Core as a dependency; until Core is published, manual install is the reliable way to test both together. Do not mix earlier client builds or duplicate Core DLLs.
+**FarmChunkServer is optional.** The chunk HUD and world-space boundaries work without a modded server. Farm statistics and farm map pins require a compatible FarmChunkServer installation with statistics sharing enabled. The client does not load chunks, simulate farms or change server gameplay.
 
-## Settings
+## Farm statistics
 
-Escape → Mod settings (Core's separate pause-screen button) → General or FarmChunk. General scale defaults to 80%, density, language and opacity apply immediately. FarmChunk sections include display, hotkeys, HUD and farm statistics. All registered values persist in their respective BepInEx configs. Individual HUD and stats scale multiply the Core scale. Technical entries (e.g. line color) remain in config.
+![Farm statistics panel in game](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/01-farm-statistics.webp)
 
-Boundaries and compass HUD are independent; defaults boundaries off, HUD on. Choose ground/walls/corners and 1x1/3x3/5x5 from the menu. F6–F9 old bindings no longer execute. Optional boundaries and compass shortcuts are unassigned by default. F2 statistics remains remappable/clearable (F2 also opens vanilla diagnostics). Toggle statistics via the menu even without a shortcut; close via the window × or its registered shortcut. Escape opens pause menu without forcibly closing the farm panel for live adjustment.
+- Active zones, configured limit, waiting zones and online player count.
+- Named farms, modes, sector coordinates, loaded state and object counts.
+- Creature counts, ground item stack quantities and supported spawner presence.
+- Saved taming progress, grouped by creature and percentage, when reported by the server.
+- Collapsible farm cards, sorting by count or name, optional game-language names and icons.
+- Optional temporary farm markers on the world map.
+- Automatic refresh approximately every 10 seconds while statistics or the large map is open. Identical replies update the freshness timer without recreating the panel.
 
-ZoneScouter (global XYZ and ZDO grid) is removed. Compass retains sector, distance to edges, camera marker, altitude relative to sea level and optional grid settings/Y. No scanning of ZDOs for old grid. Existing F2 lists, folding, taming percentages, conditional icons, sorting, read-only RPC, map pins and localization remain.
+Statistics are read-only snapshots, not a guarantee of current production, active taming ticks or spawning. The server administrator controls whether they are shared with players.
 
-Core is now the sole source of UI and theme; no copied design system in this project. Build with sibling ValheimModCore checkout or -p:CoreRoot=/absolute/path; CI pins the exact Core commit a6dde6456e4517f2b9c47b2a8f6799f78fe9fe92. Shared library is a separate DLL, not bundled in the normal client package.
+## Chunk boundaries and compass HUD
 
-Runtime checks needed: Escape menu visibility, mouse interaction, live scale/density, independent HUD and boundaries, no F6–F9 conflicts, F2 and close button, custom hotkeys, reconnect and server stats. F2 uses the shared high-priority window layer, below the modal settings menu; the Core modal suspends its raycaster for live previews. Verify actual stacking against vanilla and installed UI mods in game. No runtime game test in CI.
+Valheim world zones measure 64 × 64 metres. The overlay displays the current sector or a surrounding 3 × 3 / 5 × 5 grid. The compact HUD shows the sector, position and heading inside it, distances to its four edges, sea-relative altitude and optional grid settings.
 
-## 0.7.1
-Use Core 0.1.1's centered button layout, synchronous Canvas scaling and shared foreground/modal ordering. The HUD is non-interactive as before; farm statistics stay visible but cannot receive pointer input while the Core settings window is open. No server, statistics protocol, key binding or farm simulation changes.
+### Walls
 
-## 0.7.2
-Use Core 0.1.2's fixed-height buttons and shared Metric component. Active/limit, waiting, and player counts are still read from the same parsed server snapshot; only their rendering changed. Close/fold buttons stay square; long farm titles can wrap without stretching the button. Server remains unchanged. Verify layout and value visibility in game.
+![Walls mode with a 3 × 3 grid](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/02-walls-3x3.webp)
 
-## 0.7.3
-Detail level and empty sections are controlled only in the common settings menu. Sorting remains on the statistics panel and retains its persisted configuration value. Register a separate optional compass shortcut in FarmChunk / Hotkeys (unassigned by default); it toggles the same HUD setting as the menu and does not change boundary visibility. Identical decoded statistics responses now retain snapshot identity; the freshness timer still resets. For actual content changes, fit the window before enabling the scrollbar, and reserve its width only when the content overflows. Preserve scroll position when overflowing. No Core or server code changes. Runtime verification: repeated refreshes with short and long farm lists, changed counts, farm names and taming progress, sorting, fold/unfold, and HUD shortcut independence.
+### Corners
+
+![Corner markers in the current sector](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/03-corners-1x1.webp)
+
+### Ground
+
+![Ground boundary in the current sector](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/04-ground-1x1.webp)
+
+The boundary overlay and compass HUD can be enabled independently. Wall height, line width and grid size are configurable.
+
+## Installation
+
+Install FarmChunkClient with r2modman or Thunderstore Mod Manager. Required client dependencies:
+
+- BepInExPack_Valheim 5.4.2360 or compatible.
+- ValheimModCore 0.1.2 or compatible.
+
+For a manual installation, place FarmChunkClient.dll in BepInEx/plugins and install both dependencies separately. Remove older copies of the client DLL before upgrading. No server installation of FarmChunkClient or ValheimModCore is required.
+
+For remote statistics, the dedicated server must run a compatible [FarmChunkServer](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkServer/) version (0.4.0 recommended for taming progress). Earlier v1 responses may provide fewer fields.
+
+## In-game settings
+
+Open Escape → Mod settings → FarmChunk. Change settings without restarting the game. Preferences are saved in BepInEx configuration files.
+
+![Chunk display and boundary settings](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/05-chunk-settings.webp)
+
+![Farm statistics settings](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/06-farm-settings.webp)
+
+| Action | Default shortcut |
+| --- | --- |
+| Toggle farm statistics | F2 |
+| Toggle world boundaries | Unassigned |
+| Toggle chunk compass HUD | Unassigned |
+
+F2 also opens Valheim's own diagnostics. You can reassign or clear any of these shortcuts in the Hotkeys section. The statistics window can also be toggled from the settings menu. Core checks shortcut conflicts among registered mods, not all third-party bindings.
+
+Use the General section to change shared interface scale, density, opacity and language. FarmChunk provides per-panel scale and position, compass options, statistics detail, icons and empty-section visibility. Sorting is controlled directly on the statistics panel. The UI supports English, Russian and German; game-language item names are optional.
+
+## Compatibility and support
+
+Client-only BepInEx 5 plugin. No custom prefabs, additional game assets or mandatory server mod. The client does not modify world saves or farm simulation. Statistics are unavailable if the server does not support or allow the RPC. This is an experimental first public release; compatibility with every game version and third-party UI mod is not guaranteed.
+
+Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/release/client-0.7.3) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
+
+MIT license. See LICENSE and THIRD-PARTY-NOTICES.md. Native UI is supplied by ValheimModCore; no copied third-party UI assets are included.
