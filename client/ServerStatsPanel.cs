@@ -163,13 +163,7 @@ namespace FarmChunkClient
             tone=Tone.Success;return H.T("status.connected",Mathf.Max(0,Mathf.FloorToInt(Time.realtimeSinceStartup-lastReply)));
         }
         private void Metric(Transform parent,string name,string value,Tone tone=Tone.Ink)
-        {
-            var tile=U.Panel(parent,"Metric",Surface.Card);Ui.Flexible(tile);U.Vertical(tile,8,2);
-            var label=U.Text(tile,name,TextRole.Caption,Tone.Muted);
-            Ui.Size(label.rectTransform,h:34);
-            var v=U.Text(tile,value,TextRole.Title,tone,TextAlignmentOptions.MidlineLeft,false,true);
-            Ui.Size(v.rectTransform,h:28);
-        }
+            =>U.Metric(parent,name,value,tone);
         private void Pair(Transform parent,string name,string value,Sprite icon=null,bool reserve=false,Tone tone=Tone.Ink,int? percent=null)
         {
             var item=Ui.Node(parent,"Data row");
@@ -252,6 +246,7 @@ namespace FarmChunkClient
         {
             var card=U.Panel(parent,"Farm "+f.Sector,Surface.Card);U.Vertical(card,U.M.Padding);
             var head=U.Row(card,"Farm header");
+            Ui.Size(head,flexH:0).minHeight=U.M.Control;
             var titles=U.Stack(head,"Titles",0,2);Ui.Flexible(titles);
             string title=string.IsNullOrEmpty(f.Name)?f.Mode.ToUpperInvariant():f.Name;
             U.Text(titles,title,TextRole.Title,Tone.Accent);
@@ -262,7 +257,7 @@ namespace FarmChunkClient
                 if(collapsed.Contains(f.Sector))collapsed.Remove(f.Sector);else collapsed.Add(f.Sector);
                 dirty=true;
             });
-            Ui.Size((RectTransform)fold.transform,U.M.Control,U.M.Control,0);
+            Ui.Size((RectTransform)fold.transform,U.M.Control,U.M.Control,0,0);
             if(folded)return;
             U.Rule(card);
             var facts=U.Stack(card,"Facts",0,2);
@@ -301,10 +296,11 @@ namespace FarmChunkClient
             U.Vertical(window,U.M.Padding+4);
             var header=U.Stack(window,"Header",0,3);
             var titleRow=U.Row(header,"Title");
+            Ui.Size(titleRow,flexH:0).minHeight=U.M.Control;
             var title=U.Text(titleRow,H.T("title"),TextRole.Title,Tone.Accent,strong:true);
             Ui.Flexible(title.rectTransform);
             var close=U.Button(titleRow,"×",()=>visible=false);
-            Ui.Size((RectTransform)close.transform,U.M.Control,U.M.Control,0);
+            Ui.Size((RectTransform)close.transform,U.M.Control,U.M.Control,0,0);
             statusText=U.Text(header,Status(out var tone),TextRole.Caption,tone);
             U.Rule(header);
             if(supported&&!string.IsNullOrEmpty(body))
