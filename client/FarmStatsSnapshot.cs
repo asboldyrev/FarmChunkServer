@@ -32,6 +32,35 @@ namespace FarmChunkClient
             internal long MoreTaming;
             internal readonly List<TamingEntry> Taming = new List<TamingEntry>();
         }
+        // Equality of the complete decoded view, including the optional
+        // extensions. A new RPC response is not by itself a reason to rebuild UI.
+        internal static bool SameContent(FarmStatsSnapshot a,FarmStatsSnapshot b)
+        {
+            if(ReferenceEquals(a,b))return true;
+            if(a==null||b==null||a.Active!=b.Active||a.Limit!=b.Limit||a.Waiting!=b.Waiting||
+                a.Players!=b.Players||a.Farms.Count!=b.Farms.Count)return false;
+            for(int i=0;i<a.Farms.Count;i++)
+            {
+                var x=a.Farms[i];var y=b.Farms[i];
+                if(x.X!=y.X||x.Z!=y.Z||x.Sector!=y.Sector||x.Mode!=y.Mode||x.Loaded!=y.Loaded||x.Name!=y.Name||
+                    x.Objects!=y.Objects||x.Owned!=y.Owned||x.Instances!=y.Instances||x.Nests!=y.Nests||x.Geysers!=y.Geysers||
+                    x.MoreCreatures!=y.MoreCreatures||x.MoreItems!=y.MoreItems||x.HasTamingData!=y.HasTamingData||
+                    x.MoreTaming!=y.MoreTaming||!SameEntries(x.Creatures,y.Creatures)||!SameEntries(x.Items,y.Items)||
+                    x.Taming.Count!=y.Taming.Count)return false;
+                for(int n=0;n<x.Taming.Count;n++)
+                {
+                    var p=x.Taming[n];var q=y.Taming[n];
+                    if(p.Name!=q.Name||p.Percent!=q.Percent||p.Count!=q.Count)return false;
+                }
+            }
+            return true;
+        }
+        private static bool SameEntries(List<Entry> a,List<Entry> b)
+        {
+            if(a.Count!=b.Count)return false;
+            for(int i=0;i<a.Count;i++)if(a[i].Name!=b[i].Name||a[i].Count!=b[i].Count)return false;
+            return true;
+        }
         private static readonly Regex Header=new Regex(@"^Active zones: (\d+) / (\d+)\s+Waiting: (\d+)$");
         private static readonly Regex Online=new Regex(@"^Players online: (\d+)$");
         private static readonly Regex Sector=new Regex(@"^Sector (-?\d+,\s*-?\d+)\s+\[([^\]]+)\]$");

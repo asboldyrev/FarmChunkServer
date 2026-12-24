@@ -4,7 +4,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>FarmChunkClient</AssemblyName>
     <RootNamespace>FarmChunkClient</RootNamespace>
-    <Version>0.7.2</Version>
+    <Version>0.7.3</Version>
     <CoreRoot Condition="'$(CoreRoot)' == ''">../../ValheimModCore</CoreRoot>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>

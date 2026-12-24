@@ -9,12 +9,12 @@ using H = FarmChunkClient.ClientUi;
 
 namespace FarmChunkClient
 {
-    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.7.2")]
+    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.7.3")]
     [BepInDependency(ModCore.Guid, ModCore.Version)]
     public sealed class ZoneOverlay : BaseUnityPlugin
     {
         private enum Display { Ground, Walls, Corners }
-        private ConfigEntry<KeyboardShortcut> toggle;
+        private ConfigEntry<KeyboardShortcut> toggle,compassKey;
         private ModRegistration registration;
         private ConfigEntry<bool> boundaries;
         private ZonePanel panel;
@@ -37,6 +37,7 @@ namespace FarmChunkClient
             if(!ModCore.Ready){enabled=false;Logger.LogError("ValheimModCore not ready");return;}
             // New key, intentionally not the old F6 binding. No shortcut by default.
             toggle = Config.Bind("Keys","Toggle boundaries",new KeyboardShortcut(KeyCode.None),"Optional shortcut to toggle world boundaries.");
+            compassKey = Config.Bind("Keys","Toggle compass",new KeyboardShortcut(KeyCode.None),"Optional shortcut to toggle the chunk compass HUD independently of world boundaries.");
             boundaries = Config.Bind("Display","Show boundaries",false,"Show world-space chunk boundaries.");
             mode = Config.Bind("Display", "Mode", Display.Ground);
             radius = Config.Bind("Display", "Grid radius", 0, new ConfigDescription("0 = current zone only; 1 = 3x3; 2 = 5x5.", new AcceptableValueRange<int>(0, 2)));
@@ -56,6 +57,7 @@ namespace FarmChunkClient
             section.AddSlider(width,()=>H.L("Line width","Толщина линий","Linienbreite"),.03f,.5f,v=>v.ToString("0.00")+" m");
             var keys=registration.AddSection(()=>H.L("Hotkeys","Горячие клавиши","Tastenkürzel"));
             keys.AddHotkey("boundaries",toggle,()=>H.L("Toggle boundaries","Переключить границы","Grenzen umschalten"),()=>boundaries.Value=!boundaries.Value);
+            keys.AddHotkey("compass",compassKey,()=>H.L("Toggle chunk compass","Переключить компас чанка","Zonenkompass umschalten"),()=>coordinates.Value=!coordinates.Value);
             panel.Register(registration);
             stats.Register(registration,keys);
             boundaries.SettingChanged+=(s,e)=>next=0;
@@ -64,7 +66,7 @@ namespace FarmChunkClient
             width.SettingChanged+=(s,e)=>next=0;
             height.SettingChanged+=(s,e)=>next=0;
             color.SettingChanged+=(s,e)=>next=0;
-            Logger.LogInfo("FarmChunkClient 0.7.2 ready; settings via ValheimModCore.");
+            Logger.LogInfo("FarmChunkClient 0.7.3 ready; settings via ValheimModCore.");
         }
 
         private void Update()

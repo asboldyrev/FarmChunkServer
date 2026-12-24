@@ -40,7 +40,7 @@ namespace FarmChunkClient
         private Ui.Scrolling scrolling;
         private TextMeshProUGUI statusText;
         private FarmStatsSnapshot renderedSnapshot;
-        private string renderedKey="";
+        private string renderedKey="",renderedRaw="";
         private bool dirty=true,resetScroll=true;
         internal ServerStatsPanel(ConfigFile config,ManualLogSource logger)
         {
@@ -65,7 +65,6 @@ namespace FarmChunkClient
             s.AddToggle(integration,()=>H.L("Server statistics integration","Интеграция с сервером","Serverstatistik aktivieren"));
             s.AddChoice(panelMode,()=>H.L("Detail level","Детализация","Detailstufe"),new[]{PanelMode.Detailed,PanelMode.Compact},m=>H.T(m==PanelMode.Detailed?"detailed":"compact"));
             s.AddToggle(showEmpty,()=>H.L("Show empty sections","Показывать пустые разделы","Leere Abschnitte anzeigen"));
-            s.AddToggle(sortItems,()=>H.L("Sort by quantity","Сортировать по количеству","Nach Anzahl sortieren"));
             s.AddToggle(localized,()=>H.L("Game-language names","Названия на языке игры","Spielsprachige Namen"));
             s.AddToggle(icons,()=>H.L("Show icons","Показывать иконки","Symbole anzeigen"));
             s.AddToggle(mapPins,()=>H.L("Show farms on map","Фермы на карте","Farmen auf Karte"));
@@ -135,17 +134,20 @@ namespace FarmChunkClient
                 if(value.Length>24000) return;
                 pending=false;disabled=!allowed;supported=allowed;
                 body=allowed?value:"";
-                FarmStatsSnapshot.TryParse(body,out snapshot);
-                if(snapshot!=null)
+                FarmStatsSnapshot.TryParse(body,out var incoming);
+                if(incoming!=null)
                 {
                     // 0.2.0 has no trailing names field. End-of-package is expected there.
                     try
                     {
-                        snapshot.ApplyNames(result.ReadString());
-                        snapshot.ApplyTaming(result.ReadString());
+                        incoming.ApplyNames(result.ReadString());
+                        incoming.ApplyTaming(result.ReadString());
                     }
                     catch(System.IO.EndOfStreamException) {} catch(System.IO.IOException) {} catch(ArgumentException) {}
                 }
+                // Retain the current snapshot identity if no displayed data changed.
+                // The freshness label still updates on every accepted response.
+                if(!FarmStatsSnapshot.SameContent(snapshot,incoming))snapshot=incoming;
                 lastReply=Time.realtimeSinceStartup;
             }
             catch(Exception e) { if(!failed) log.LogWarning("Optional server statistics response: "+e.Message);failed=true;pending=false; }
@@ -279,17 +281,13 @@ namespace FarmChunkClient
         }
         private void Toolbar(Transform parent)
         {
-            // Two rows instead of squeezing translated labels into three narrow buttons.
-            var row=U.Row(parent,"Toolbar");
-            U.Button(row,H.T(panelMode.Value==PanelMode.Detailed?"detailed":"compact"),()=>{
-                panelMode.Value=panelMode.Value==PanelMode.Detailed?PanelMode.Compact:PanelMode.Detailed;dirty=true;
-            },panelMode.Value==PanelMode.Detailed);
-            U.Button(row,H.T(showEmpty.Value?"empty.show":"empty.hide"),()=>{showEmpty.Value=!showEmpty.Value;dirty=true;},showEmpty.Value);
-            var sort=U.Button(parent,H.T(sortItems.Value?"sort.count":"sort.name"),()=>{sortItems.Value=!sortItems.Value;dirty=true;});
+            U.Button(parent,H.T(sortItems.Value?"sort.count":"sort.name"),()=>{
+                sortItems.Value=!sortItems.Value;dirty=true;
+            });
         }
         private void Build(float width,float maxHeight)
         {
-            float previous=resetScroll||scrolling==null?1:scrolling.Scroll.verticalNormalizedPosition;
+            float previous=resetScroll||scrolling==null||!scrolling.Scroll.vertical?1:scrolling.Scroll.verticalNormalizedPosition;
             Ui.Clear(canvas.Root);scrolling=null;statusText=null;
             window=U.Panel(canvas.Root,"Farm statistics",Surface.Window,H.Alpha,true);
             Ui.Place(window,new Vector2(1,1),new Vector2(1,1),0,0,width,maxHeight);
@@ -306,6 +304,12 @@ namespace FarmChunkClient
             if(supported&&!string.IsNullOrEmpty(body))
             {
                 scrolling=U.ScrollArea(window);
+                // Disable Unity's automatic show/hide-and-expand cycle for this
+                // self-sizing window. Decide once from the completed layout.
+                scrolling.Scroll.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.Permanent;
+                scrolling.Scroll.vertical=false;
+                scrolling.Scroll.verticalScrollbar.gameObject.SetActive(false);
+                Ui.Stretch(scrolling.Viewport);
                 var content=scrolling.Content;
                 if(snapshot==null)
                 {
@@ -323,19 +327,37 @@ namespace FarmChunkClient
                     foreach(var f in snapshot.Farms)Farm(content,f);
                 }
             }
-            // Initial layout resolves wrapped text against the actual viewport width.
+            // Measure at full width first, with the scrollbar disabled. If
+            // content fits, it stays disabled even during later layout passes.
+            Canvas.ForceUpdateCanvases();
+            FitWindow(width,maxHeight);
+            if(scrolling!=null)
+            {
+                float contentHeight=LayoutUtility.GetPreferredHeight(scrolling.Content);
+                bool needsScroll=contentHeight>scrolling.Viewport.rect.height+1f;
+                scrolling.Scroll.vertical=needsScroll;
+                scrolling.Scroll.verticalScrollbar.gameObject.SetActive(needsScroll);
+                // Reserve the bar width only for truly overflowing content.
+                Ui.Stretch(scrolling.Viewport,right:needsScroll?14:0);
+                if(needsScroll)FitWindow(width,maxHeight);
+                Canvas.ForceUpdateCanvases();
+                scrolling.Scroll.StopMovement();
+                scrolling.Scroll.verticalNormalizedPosition=needsScroll?Mathf.Clamp01(previous):1;
+            }
+            resetScroll=false;
+        }
+        private void FitWindow(float width,float maxHeight)
+        {
             Canvas.ForceUpdateCanvases();
             if(scrolling!=null)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate(scrolling.Content);
-                scrolling.Root.GetComponent<LayoutElement>().preferredHeight=LayoutUtility.GetPreferredHeight(scrolling.Content)+2;
+                scrolling.Root.GetComponent<LayoutElement>().preferredHeight=Mathf.Ceil(LayoutUtility.GetPreferredHeight(scrolling.Content))+2;
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(window);
-            float needed=LayoutUtility.GetPreferredHeight(window);
+            float needed=Mathf.Ceil(LayoutUtility.GetPreferredHeight(window));
             window.sizeDelta=new Vector2(width,Mathf.Clamp(needed,80,maxHeight));
             Canvas.ForceUpdateCanvases();
-            if(scrolling!=null)scrolling.Scroll.verticalNormalizedPosition=Mathf.Clamp01(previous);
-            resetScroll=false;
         }
         internal void Render()
         {
@@ -349,9 +371,9 @@ namespace FarmChunkClient
             if(w<220||maxHeight<80){canvas.Visible(false);return;}
             string state=H.Revision+"|"+w+"|"+maxHeight+"|"+integration.Value+"|"+supported+"|"+disabled+"|"+failed+"|"+
                 (pending&&string.IsNullOrEmpty(body))+"|"+panelMode.Value+"|"+showEmpty.Value+"|"+sortItems.Value+"|"+icons.Value+"|"+localized.Value+"|"+(world!=null&&world.IsServer());
-            if(window==null||((dirty||renderedKey!=state||renderedSnapshot!=snapshot)&&!Input.GetMouseButton(0)))
+            if(window==null||((dirty||renderedKey!=state||renderedSnapshot!=snapshot||(snapshot==null&&renderedRaw!=body))&&!Input.GetMouseButton(0)))
             {
-                Build(w,maxHeight);renderedKey=state;renderedSnapshot=snapshot;dirty=false;
+                Build(w,maxHeight);renderedKey=state;renderedSnapshot=snapshot;renderedRaw=body;dirty=false;
             }
             if(window==null)return;
             float edge=Mathf.Clamp(horizontalOffset.Value/factor,8,Mathf.Max(8,sw-w-8));
