@@ -187,7 +187,7 @@ namespace FarmChunkClient
         internal void Render(bool visible)
         {
             if(!ready||!visible){canvas?.Visible(false);return;}
-            if(canvas==null)canvas=new UiCanvas("FarmChunk zone HUD",105,false);
+            if(canvas==null)canvas=new UiCanvas("FarmChunk zone HUD",UiLayers.Hud,false);
             canvas.Visible(true);
             float factor=canvas.Scale(H.Scale*scale.Value/100f),sw=Screen.width/factor,sh=Screen.height/factor;
             float width=Mathf.Min(sw-16,U.Theme.HudWidth);

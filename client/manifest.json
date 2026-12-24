@@ -1,10 +1,10 @@
 {
   "name": "FarmChunkClient",
-  "version_number": "0.7.0",
+  "version_number": "0.7.1",
   "website_url": "https://github.com/asboldyrev/FarmChunkServer",
   "description": "Chunk HUD and optional farm statistics using ValheimModCore. Client-only.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
-    "asboldyrev-ValheimModCore-0.1.0"
+    "asboldyrev-ValheimModCore-0.1.1"
   ]
 }

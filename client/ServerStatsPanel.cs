@@ -344,7 +344,7 @@ namespace FarmChunkClient
         internal void Render()
         {
             if(!visible||Player.m_localPlayer==null){canvas?.Visible(false);return;}
-            if(canvas==null)canvas=new UiCanvas("FarmChunk statistics",112,true);
+            if(canvas==null)canvas=new UiCanvas("FarmChunk statistics",UiLayers.Window,true);
             canvas.Visible(true);
             float factor=canvas.Scale(H.Scale*scale.Value/100f),sw=Screen.width/factor,sh=Screen.height/factor;
             float w=Mathf.Min(U.Theme.WindowWidth,sw-24);

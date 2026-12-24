@@ -1,7 +1,7 @@
 name: Build FarmChunkClient
 on:
   push:
-    branches: [experimental/client-0.7.0]
+    branches: [experimental/client-0.7.1]
     paths: ['client/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', '.github/workflows/client.yml']
   workflow_dispatch:
 permissions:
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: asboldyrev/ValheimModCore
-          ref: fe699060a5e4c9f6315a617352b42f10475e77f5
+          ref: 4613d59a94a7fac0bcd37b6146a28284e90bc8b7
           path: _core
       - uses: actions/setup-dotnet@v4
         with:
@@ -25,7 +25,7 @@ jobs:
       - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore -p:CoreRoot="${{ github.workspace }}/_core"
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.7.0
+          name: FarmChunkClient-0.7.1
           path: |
             client/bin/Release/net462/FarmChunkClient.dll
             client/README.md
@@ -35,7 +35,7 @@ jobs:
         run: python3 client/package_mod.py
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.7.0-r2modman
+          name: FarmChunkClient-0.7.1-r2modman
           path: client/dist/*.zip
           if-no-files-found: error
       - name: Package both compatible DLLs for manual local testing
@@ -45,6 +45,6 @@ jobs:
           cp client/bin/Release/net462/FarmChunkClient.dll local-test/FarmChunkClient/
       - uses: actions/upload-artifact@v4
         with:
-          name: Core-0.1.0-FarmChunkClient-0.7.0-local-test
+          name: Core-0.1.1-FarmChunkClient-0.7.1-local-test
           path: local-test/
           if-no-files-found: error

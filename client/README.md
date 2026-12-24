@@ -1,6 +1,6 @@
-# FarmChunkClient 0.7.0 (experimental — ValheimModCore)
+# FarmChunkClient 0.7.1 (experimental — ValheimModCore)
 
-Client-only mod; requires ValheimModCore 0.1.0 and BepInEx. FarmChunkServer 0.4.0 does not change and requires no Core. Optional stats RPC v1 and temporary map pins preserved; local tools work without a modded server.
+Client-only mod; requires ValheimModCore 0.1.1 and BepInEx. FarmChunkServer 0.4.0 does not change and requires no Core. Optional stats RPC v1 and temporary map pins preserved; local tools work without a modded server.
 
 ## Install local test build
 
@@ -14,6 +14,9 @@ Boundaries and compass HUD are independent; defaults boundaries off, HUD on. Cho
 
 ZoneScouter (global XYZ and ZDO grid) is removed. Compass retains sector, distance to edges, camera marker, altitude relative to sea level and optional grid settings/Y. No scanning of ZDOs for old grid. Existing F2 lists, folding, taming percentages, conditional icons, sorting, read-only RPC, map pins and localization remain.
 
-Core is now the sole source of UI and theme; no copied design system in this project. Build with sibling ValheimModCore checkout or -p:CoreRoot=/absolute/path; CI pins the exact Core commit fe699060a5e4c9f6315a617352b42f10475e77f5. Shared library is a separate DLL, not bundled in the normal client package.
+Core is now the sole source of UI and theme; no copied design system in this project. Build with sibling ValheimModCore checkout or -p:CoreRoot=/absolute/path; CI pins the exact Core commit 4613d59a94a7fac0bcd37b6146a28284e90bc8b7. Shared library is a separate DLL, not bundled in the normal client package.
 
-Runtime checks needed: Escape menu visibility, mouse interaction, live scale/density, independent HUD and boundaries, no F6–F9 conflicts, F2 and close button, custom hotkeys, reconnect and server stats. Existing F2/minimap stacking issue not addressed yet. No runtime game test in CI.
+Runtime checks needed: Escape menu visibility, mouse interaction, live scale/density, independent HUD and boundaries, no F6–F9 conflicts, F2 and close button, custom hotkeys, reconnect and server stats. F2 uses the shared high-priority window layer, below the modal settings menu; the Core modal suspends its raycaster for live previews. Verify actual stacking against vanilla and installed UI mods in game. No runtime game test in CI.
+
+## 0.7.1
+Use Core 0.1.1's centered button layout, synchronous Canvas scaling and shared foreground/modal ordering. The HUD is non-interactive as before; farm statistics stay visible but cannot receive pointer input while the Core settings window is open. No server, statistics protocol, key binding or farm simulation changes.

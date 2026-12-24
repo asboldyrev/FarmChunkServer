@@ -9,7 +9,7 @@ using H = FarmChunkClient.ClientUi;
 
 namespace FarmChunkClient
 {
-    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.7.0")]
+    [BepInPlugin("local.valheim.farmchunkclient", "FarmChunkClient", "0.7.1")]
     [BepInDependency(ModCore.Guid, ModCore.Version)]
     public sealed class ZoneOverlay : BaseUnityPlugin
     {
@@ -64,7 +64,7 @@ namespace FarmChunkClient
             width.SettingChanged+=(s,e)=>next=0;
             height.SettingChanged+=(s,e)=>next=0;
             color.SettingChanged+=(s,e)=>next=0;
-            Logger.LogInfo("FarmChunkClient 0.7.0 ready; settings via ValheimModCore.");
+            Logger.LogInfo("FarmChunkClient 0.7.1 ready; settings via ValheimModCore.");
         }
 
         private void Update()
