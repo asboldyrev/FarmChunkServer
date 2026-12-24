@@ -88,7 +88,8 @@ namespace FarmChunkClient
 
         private RectTransform Tile(Transform parent,string label,out TextMeshProUGUI value)
         {
-            var tile=U.Panel(parent,"Value "+label,Surface.Card);U.Vertical(tile,6,2);Ui.Flexible(tile);
+            var tile=U.Panel(parent,"Value "+label,Surface.Card);
+            U.Vertical(tile,UiLayout.CompactPadding,2);Ui.Flexible(tile);
             U.Text(tile,label,TextRole.Caption,Tone.Muted);
             value=U.Text(tile,"",TextRole.Data,Tone.Ink,TextAlignmentOptions.MidlineLeft,true,true);
             return tile;
@@ -106,7 +107,7 @@ namespace FarmChunkClient
         }
         private void BuildCompact()
         {
-            U.Horizontal(window,U.M.Gap,U.M.Padding+3);
+            U.Horizontal(window,U.M.Gap,U.M.Padding);
             // Diagram and labels are separate from the information list. North is up.
             var map=Ui.Node(window,"Sector diagram");Ui.Size(map,236,150,0);
             var square=U.Panel(map,"Sector boundary",Surface.Track);
@@ -125,14 +126,13 @@ namespace FarmChunkClient
             directions[1].overflowMode=directions[3].overflowMode=TextOverflowModes.Overflow;
             marker=Ui.Node(square,"Player marker");
             playerImage=U.Paint(marker,Surface.Marker);playerImage.preserveAspect=true;
-            var info=U.Stack(window,"Sector values",0,3);Ui.Flexible(info);
+            var info=U.Stack(window,"Sector values",0,UiLayout.CompactGap);Ui.Flexible(info);
             Tile(info,H.T("sector"),out sectorText);
             var elevation=Tile(info,H.T("height"),out heightText);
             if(showY.Value)absoluteText=U.Text(elevation,"",TextRole.Caption,Tone.Muted);
             if(showMode.Value)
             {
-                var modeRow=U.Row(info,"Display",3);
-                Tile(modeRow,H.T("grid.type"),out typeText);
+                Tile(info,H.T("grid.type"),out typeText);
                 // The two-column list keeps enough width for translated labels;
                 // grid size is below rather than in a cramped second column.
                 Tile(info,H.T("grid.size"),out sizeText);

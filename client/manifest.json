@@ -1,10 +1,10 @@
 {
   "name": "FarmChunkClient",
-  "version_number": "0.7.3",
-  "website_url": "https://github.com/asboldyrev/FarmChunkServer/tree/release/client-0.7.3",
+  "version_number": "0.7.4",
+  "website_url": "https://github.com/asboldyrev/FarmChunkServer/tree/experimental/client-0.7.4",
   "description": "Client-side chunk boundaries, compass HUD and optional live farm statistics for Valheim. Uses ValheimModCore for in-game settings. No server mod required for local tools.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
-    "asboldyrev-ValheimModCore-0.1.2"
+    "asboldyrev-ValheimModCore-0.2.1"
   ]
 }

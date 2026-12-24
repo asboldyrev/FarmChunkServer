@@ -6,14 +6,16 @@ Powered by [ValheimModCore](https://thunderstore.io/c/valheim/p/asboldyrev/Valhe
 
 **FarmChunkServer is optional.** The chunk HUD and world-space boundaries work without a modded server. Farm statistics and farm map pins require a compatible FarmChunkServer installation with statistics sharing enabled. The client does not load chunks, simulate farms or change server gameplay.
 
+Screenshots below show the previous client release; the new shared component styling is similar.
+
 ## Farm statistics
 
-![Farm statistics panel in game](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/01-farm-statistics.webp)
+![Farm statistics panel in game](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/596cdfaa9ecc941ac0ec00deae0a4892fa97ab81/client/docs/screenshots/01-farm-statistics.webp)
 
 - Active zones, configured limit, waiting zones and online player count.
 - Named farms, modes, sector coordinates, loaded state and object counts.
 - Creature counts, ground item stack quantities and supported spawner presence.
-- Saved taming progress, grouped by creature and percentage, when reported by the server.
+- Saved taming progress bars from ValheimModCore, grouped by creature and percentage with group counts, when reported by the server. Progress-only updates reuse existing bars when the group layout is unchanged.
 - Collapsible farm cards, sorting by count or name, optional game-language names and icons.
 - Optional temporary farm markers on the world map.
 - Automatic refresh approximately every 10 seconds while statistics or the large map is open. Identical replies update the freshness timer without recreating the panel.
@@ -26,15 +28,15 @@ Valheim world zones measure 64 × 64 metres. The overlay displays the current se
 
 ### Walls
 
-![Walls mode with a 3 × 3 grid](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/02-walls-3x3.webp)
+![Walls mode with a 3 × 3 grid](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/596cdfaa9ecc941ac0ec00deae0a4892fa97ab81/client/docs/screenshots/02-walls-3x3.webp)
 
 ### Corners
 
-![Corner markers in the current sector](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/03-corners-1x1.webp)
+![Corner markers in the current sector](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/596cdfaa9ecc941ac0ec00deae0a4892fa97ab81/client/docs/screenshots/03-corners-1x1.webp)
 
 ### Ground
 
-![Ground boundary in the current sector](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/04-ground-1x1.webp)
+![Ground boundary in the current sector](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/596cdfaa9ecc941ac0ec00deae0a4892fa97ab81/client/docs/screenshots/04-ground-1x1.webp)
 
 The boundary overlay and compass HUD can be enabled independently. Wall height, line width and grid size are configurable.
 
@@ -43,7 +45,7 @@ The boundary overlay and compass HUD can be enabled independently. Wall height, 
 Install FarmChunkClient with r2modman or Thunderstore Mod Manager. Required client dependencies:
 
 - BepInExPack_Valheim 5.4.2360 or compatible.
-- ValheimModCore 0.1.2 or compatible.
+- ValheimModCore 0.2.1 or compatible.
 
 For a manual installation, place FarmChunkClient.dll in BepInEx/plugins and install both dependencies separately. Remove older copies of the client DLL before upgrading. No server installation of FarmChunkClient or ValheimModCore is required.
 
@@ -53,9 +55,9 @@ For remote statistics, the dedicated server must run a compatible [FarmChunkServ
 
 Open Escape → Mod settings → FarmChunk. Change settings without restarting the game. Preferences are saved in BepInEx configuration files.
 
-![Chunk display and boundary settings](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/05-chunk-settings.webp)
+![Chunk display and boundary settings](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/596cdfaa9ecc941ac0ec00deae0a4892fa97ab81/client/docs/screenshots/05-chunk-settings.webp)
 
-![Farm statistics settings](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/release/client-0.7.3/client/docs/screenshots/06-farm-settings.webp)
+![Farm statistics settings](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/596cdfaa9ecc941ac0ec00deae0a4892fa97ab81/client/docs/screenshots/06-farm-settings.webp)
 
 | Action | Default shortcut |
 | --- | --- |
@@ -69,8 +71,8 @@ Use the General section to change shared interface scale, density, opacity and l
 
 ## Compatibility and support
 
-Client-only BepInEx 5 plugin. No custom prefabs, additional game assets or mandatory server mod. The client does not modify world saves or farm simulation. Statistics are unavailable if the server does not support or allow the RPC. This is an experimental first public release; compatibility with every game version and third-party UI mod is not guaranteed.
+Client-only BepInEx 5 plugin. No custom prefabs, additional game assets or mandatory server mod. The client does not modify world saves or farm simulation. Statistics are unavailable if the server does not support or allow the RPC. This client update is experimental; compatibility with every game version and third-party UI mod is not guaranteed.
 
-Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/release/client-0.7.3) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
+Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/experimental/client-0.7.4) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
 
 MIT license. See LICENSE and THIRD-PARTY-NOTICES.md. Native UI is supplied by ValheimModCore; no copied third-party UI assets are included.

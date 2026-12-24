@@ -34,7 +34,9 @@ namespace FarmChunkClient
         }
         // Equality of the complete decoded view, including the optional
         // extensions. A new RPC response is not by itself a reason to rebuild UI.
-        internal static bool SameContent(FarmStatsSnapshot a,FarmStatsSnapshot b)
+        internal static bool SameContent(FarmStatsSnapshot a,FarmStatsSnapshot b)=>Compare(a,b,false);
+        internal static bool SameLayout(FarmStatsSnapshot a,FarmStatsSnapshot b)=>a!=null&&b!=null&&Compare(a,b,true);
+        private static bool Compare(FarmStatsSnapshot a,FarmStatsSnapshot b,bool ignorePercent)
         {
             if(ReferenceEquals(a,b))return true;
             if(a==null||b==null||a.Active!=b.Active||a.Limit!=b.Limit||a.Waiting!=b.Waiting||
@@ -50,7 +52,7 @@ namespace FarmChunkClient
                 for(int n=0;n<x.Taming.Count;n++)
                 {
                     var p=x.Taming[n];var q=y.Taming[n];
-                    if(p.Name!=q.Name||p.Percent!=q.Percent||p.Count!=q.Count)return false;
+                    if(p.Name!=q.Name||(!ignorePercent&&p.Percent!=q.Percent)||p.Count!=q.Count)return false;
                 }
             }
             return true;

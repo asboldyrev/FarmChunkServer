@@ -1,6 +1,6 @@
-# Build FarmChunkClient 0.7.3
+# Build FarmChunkClient 0.7.4
 
-The release preserves the C# sources from experimental/client-0.7.3 (8cd46d6e23e77feb77f9f6ae2ea6bdbd814a1aad). The build uses ValheimModCore 0.1.2 commit a6dde6456e4517f2b9c47b2a8f6799f78fe9fe92, whose runtime sources match the public Core package.
+Based on the public client 0.7.3. Uses ValheimModCore 0.2.1 release commit 7da3eec3c038f7e6332f8f7e0ba35b85ec2a7f5c. The server and RPC protocol are unchanged.
 
 With .NET SDK 8 and a sibling checkout of ValheimModCore at that commit:
 
@@ -11,6 +11,4 @@ dotnet build client/FarmChunkClient.csproj -c Release --no-restore
 python3 client/package_mod.py
 ```
 
-Output: client/dist/asboldyrev-FarmChunkClient-0.7.3.zip. The zip contains the client DLL only; Core and BepInEx are manifest dependencies. Screenshots are hosted separately in client/docs/screenshots on this release branch so the Thunderstore README can use absolute URLs.
-
-GitHub Actions runs parser tests, compiles the client and validates the package. Real-game behavior is not covered by the automated tests.
+Output: client/dist/asboldyrev-FarmChunkClient-0.7.4.zip. Package contains client DLL only; Core and BepInEx are manifest dependencies. README references the previous screenshots pinned to their commit. CI checks parser compatibility, progress-layout comparison, design metrics, compilation and package structure. Unity runtime, actual server-reported taming and visual layout require game testing. Verify collapsed farms, scroll stability, group split/merge, missing taming extension, HUD scales and temporary farm pins in Navigation.

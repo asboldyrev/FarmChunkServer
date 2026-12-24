@@ -42,6 +42,8 @@ namespace FarmChunkClient
         private FarmStatsSnapshot renderedSnapshot;
         private string renderedKey="",renderedRaw="";
         private bool dirty=true,resetScroll=true;
+        private readonly Dictionary<string,List<UiComponents.ProgressControl>> tamingBars=
+            new Dictionary<string,List<UiComponents.ProgressControl>>(StringComparer.Ordinal);
         internal ServerStatsPanel(ConfigFile config,ManualLogSource logger)
         {
             log=logger;
@@ -166,7 +168,7 @@ namespace FarmChunkClient
         }
         private void Metric(Transform parent,string name,string value,Tone tone=Tone.Ink)
             =>U.Metric(parent,name,value,tone);
-        private void Pair(Transform parent,string name,string value,Sprite icon=null,bool reserve=false,Tone tone=Tone.Ink,int? percent=null)
+        private UiComponents.ProgressControl Pair(Transform parent,string name,string value,Sprite icon=null,bool reserve=false,Tone tone=Tone.Ink,int? percent=null)
         {
             var item=Ui.Node(parent,"Data row");
             var img=U.Paint(item,Surface.Row);
@@ -183,9 +185,10 @@ namespace FarmChunkClient
             e.minWidth=46;e.preferredWidth=Mathf.Min(156,Mathf.Max(46,number.GetPreferredValues(value).x+3));
             if(percent.HasValue)
             {
-                var inset=U.Stack(item,"Progress inset",5,0);
-                U.Progress(inset,percent.Value);
+                var inset=U.Stack(item,"Progress inset",UiLayout.CompactPadding,0);
+                return U.ProgressBar(inset,percent.Value/100f,height:18);
             }
+            return null;
         }
         private void Heading(Transform parent,string label)
         {
@@ -215,6 +218,34 @@ namespace FarmChunkClient
             }
             if(more>0)Note(parent,H.T("types.more",more));
         }
+        private FarmStatsSnapshot.TamingEntry[] TamingEntries(FarmStatsSnapshot.Farm f)=>f.Taming.OrderByDescending(e=>e.Percent)
+            .ThenBy(e=>assets.Name(e.Name,true,localized.Value),StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(e=>e.Name,StringComparer.Ordinal).ToArray();
+
+        // The server reports groups, not individual animal IDs. Reuse bars only
+        // while all non-progress data and the displayed group ordering match.
+        private bool TryUpdateTaming(FarmStatsSnapshot previous,FarmStatsSnapshot incoming)
+        {
+            if(!FarmStatsSnapshot.SameLayout(previous,incoming))return false;
+            var updates=new List<KeyValuePair<UiComponents.ProgressControl,int>>();
+            for(int i=0;i<incoming.Farms.Count;i++)
+            {
+                var old=previous.Farms[i];var current=incoming.Farms[i];
+                if(collapsed.Contains(current.Sector))continue;
+                var before=TamingEntries(old);var after=TamingEntries(current);
+                if(after.Length==0)continue;
+                if(!tamingBars.TryGetValue(current.Sector,out var bars)||bars.Count!=after.Length)return false;
+                for(int n=0;n<after.Length;n++)
+                {
+                    if(before[n].Name!=after[n].Name||before[n].Count!=after[n].Count||
+                        bars[n]==null||bars[n].Root==null)return false;
+                    updates.Add(new KeyValuePair<UiComponents.ProgressControl,int>(bars[n],after[n].Percent));
+                }
+            }
+            foreach(var update in updates)update.Key.SetValue(update.Value/100f);
+            return true;
+        }
+
         private void Taming(Transform parent,FarmStatsSnapshot.Farm f)
         {
             bool show=f.HasTamingData&&(f.Taming.Count>0||f.MoreTaming>0||
@@ -222,8 +253,9 @@ namespace FarmChunkClient
             if(!show)return;
             Heading(parent,H.T("taming"));Note(parent,H.T("taming.note"));
             var rows=U.Stack(parent,"Taming rows",0,3);
-            var entries=f.Taming.OrderByDescending(e=>e.Percent)
-                .ThenBy(e=>assets.Name(e.Name,true,localized.Value),StringComparer.CurrentCultureIgnoreCase).ToArray();
+            var entries=TamingEntries(f);
+            var bars=new List<UiComponents.ProgressControl>();
+            tamingBars[f.Sector]=bars;
             if(entries.Length==0)Pair(rows,H.T("taming.empty"),"—",tone:Tone.Muted);
             else
             {
@@ -232,8 +264,8 @@ namespace FarmChunkClient
                 for(int n=0;n<entries.Length;n++)
                 {
                     var e=entries[n];var icon=reserve&&FarmDisplayAssets.CanDrawIcon(rowIcons[n])?rowIcons[n]:null;
-                    Pair(rows,assets.Name(e.Name,true,localized.Value),e.Percent+"%"+(e.Count>1?" ×"+e.Count:""),
-                        icon,reserve,Tone.Accent,e.Percent);
+                    bars.Add(Pair(rows,assets.Name(e.Name,true,localized.Value),"×"+e.Count,
+                        icon,reserve,Tone.Ink,e.Percent));
                 }
             }
             if(f.MoreTaming>0)Note(parent,H.T("taming.more",f.MoreTaming));
@@ -246,7 +278,7 @@ namespace FarmChunkClient
         }
         private void Farm(Transform parent,FarmStatsSnapshot.Farm f)
         {
-            var card=U.Panel(parent,"Farm "+f.Sector,Surface.Card);U.Vertical(card,U.M.Padding);
+            var card=U.Panel(parent,"Farm "+f.Sector,Surface.Card);U.Vertical(card,U.M.Padding,U.M.Gap);
             var head=U.Row(card,"Farm header");
             Ui.Size(head,flexH:0).minHeight=U.M.Control;
             var titles=U.Stack(head,"Titles",0,2);Ui.Flexible(titles);
@@ -254,11 +286,11 @@ namespace FarmChunkClient
             U.Text(titles,title,TextRole.Title,Tone.Accent);
             Note(titles,(string.IsNullOrEmpty(f.Name)?"":f.Mode.ToUpperInvariant()+" · ")+H.T("sector")+" "+f.Sector);
             bool folded=collapsed.Contains(f.Sector);
-            var fold=U.Button(head,folded?"+":"−",()=>
+            var fold=U.StyledButton(head,folded?"+":"−",()=>
             {
                 if(collapsed.Contains(f.Sector))collapsed.Remove(f.Sector);else collapsed.Add(f.Sector);
                 dirty=true;
-            });
+            },height:U.M.Control);
             Ui.Size((RectTransform)fold.transform,U.M.Control,U.M.Control,0,0);
             if(folded)return;
             U.Rule(card);
@@ -281,23 +313,22 @@ namespace FarmChunkClient
         }
         private void Toolbar(Transform parent)
         {
-            U.Button(parent,H.T(sortItems.Value?"sort.count":"sort.name"),()=>{
+            U.StyledButton(parent,H.T(sortItems.Value?"sort.count":"sort.name"),()=>{
                 sortItems.Value=!sortItems.Value;dirty=true;
-            });
+            },height:U.M.Control);
         }
         private void Build(float width,float maxHeight)
         {
             float previous=resetScroll||scrolling==null||!scrolling.Scroll.vertical?1:scrolling.Scroll.verticalNormalizedPosition;
-            Ui.Clear(canvas.Root);scrolling=null;statusText=null;
-            window=U.Panel(canvas.Root,"Farm statistics",Surface.Window,H.Alpha,true);
+            Ui.Clear(canvas.Root);scrolling=null;statusText=null;tamingBars.Clear();
+            window=U.PanelStack(canvas.Root,"Farm statistics",H.Alpha,true,U.M.Padding,U.M.Gap);
             Ui.Place(window,new Vector2(1,1),new Vector2(1,1),0,0,width,maxHeight);
-            U.Vertical(window,U.M.Padding+4);
             var header=U.Stack(window,"Header",0,3);
             var titleRow=U.Row(header,"Title");
             Ui.Size(titleRow,flexH:0).minHeight=U.M.Control;
             var title=U.Text(titleRow,H.T("title"),TextRole.Title,Tone.Accent,strong:true);
             Ui.Flexible(title.rectTransform);
-            var close=U.Button(titleRow,"×",()=>visible=false);
+            var close=U.IconButton(titleRow,null,()=>visible=false,size:U.M.Control,fallback:"×");
             Ui.Size((RectTransform)close.transform,U.M.Control,U.M.Control,0,0);
             statusText=U.Text(header,Status(out var tone),TextRole.Caption,tone);
             U.Rule(header);
@@ -371,6 +402,11 @@ namespace FarmChunkClient
             if(w<220||maxHeight<80){canvas.Visible(false);return;}
             string state=H.Revision+"|"+w+"|"+maxHeight+"|"+integration.Value+"|"+supported+"|"+disabled+"|"+failed+"|"+
                 (pending&&string.IsNullOrEmpty(body))+"|"+panelMode.Value+"|"+showEmpty.Value+"|"+sortItems.Value+"|"+icons.Value+"|"+localized.Value+"|"+(world!=null&&world.IsServer());
+            if(window!=null&&!dirty&&renderedKey==state&&renderedSnapshot!=snapshot&&
+                !Input.GetMouseButton(0)&&TryUpdateTaming(renderedSnapshot,snapshot))
+            {
+                renderedSnapshot=snapshot;renderedRaw=body;
+            }
             if(window==null||((dirty||renderedKey!=state||renderedSnapshot!=snapshot||(snapshot==null&&renderedRaw!=body))&&!Input.GetMouseButton(0)))
             {
                 Build(w,maxHeight);renderedKey=state;renderedSnapshot=snapshot;renderedRaw=body;dirty=false;

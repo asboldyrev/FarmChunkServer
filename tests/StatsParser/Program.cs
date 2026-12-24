@@ -33,7 +33,16 @@ internal static class Program
         identical.ApplyTaming("-6,-6\t"+prefab+"\t35\t2\n-6,-6\t"+prefab+"\t70\t1\n-6,-6\t-\t-1\t3\n");
         Check(FarmStatsSnapshot.SameContent(data,identical),"same taming groups and optional data");
         identical.Farms[0].Taming[0].Percent++;
-        Check(!FarmStatsSnapshot.SameContent(data,identical),"taming percentage change requires rebuild");
+        Check(!FarmStatsSnapshot.SameContent(data,identical),"taming percentage change changes content");
+        Check(FarmStatsSnapshot.SameLayout(data,identical),"progress-only change can reuse layout");
+        identical.Farms[0].Taming[0].Count++;
+        Check(!FarmStatsSnapshot.SameLayout(data,identical),"changed group count needs rebuild");
+        identical.Farms[0].Taming[0].Count--;
+        identical.Farms[0].Taming.RemoveAt(0);
+        Check(!FarmStatsSnapshot.SameLayout(data,identical),"changed group number needs rebuild");
+        Check(!FarmStatsSnapshot.SameLayout(data,changedPlayers),"other statistics need rebuild");
+        Check(!FarmStatsSnapshot.SameLayout(data,null),"missing data needs rebuild");
+        Check(UiLayout.ProgressPercent(35/100f)==35&&UiLayout.ProgressPercent(99/100f)==99,"server progress normalization");
         data.ApplyTaming("");
         Check(data.Farms[0].HasTamingData && data.Farms[0].Taming.Count==0 && data.Farms[0].MoreTaming==0,"empty new-server progress clears previous data");
         Check(!TamingProgress.TryPercent(1800,-1,out _) && !TamingProgress.TryPercent(1800,1800,out _),"missing and not-started timers");
@@ -41,7 +50,7 @@ internal static class Program
         Check(TamingProgress.TryPercent(1800,900,out var half) && half==50,"half progress");
         Check(TamingProgress.TryPercent(1800,0,out var done) && done==99,"not 100 before tamed flag");
         Check(!TamingProgress.TryPercent(0,0,out _) && !TamingProgress.TryPercent(1800,float.NaN,out _) && !TamingProgress.TryPercent(1800,1801,out _),"invalid durations and timers");
-        Check(ValheimDesign.Id=="valheim-native" && ValheimDesign.Version=="1.0.0","native theme identity");
+        Check(ValheimDesign.Id=="valheim-native" && ValheimDesign.Version=="1.1.1","native theme identity");
         foreach(Tone tone in Enum.GetValues(typeof(Tone)))
             Check(System.Text.RegularExpressions.Regex.IsMatch(ValheimDesign.Hex(tone),"^#[0-9A-F]{6}$"),"theme tone "+tone);
         var regular=ValheimDesign.Density(false);var compact=ValheimDesign.Density(true);
