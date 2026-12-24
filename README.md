@@ -1,6 +1,6 @@
 # FarmChunkServer 0.4.0 (experimental)
 Server-only BepInEx 5 mod, adapted from QuanChunkLoader (MIT; see notices). No custom prefabs or client mod required.
-0.1.2 was tested with production, boar breeding and greydwarf loot on a dedicated server. 0.1.3 changes require fresh testing.
+0.1.2 was tested with production, boar breeding and greydwarf loot on a dedicated server. Basic `[TAME]` behavior and client taming progress were confirmed by the author in game on 24 December 2026. Other edge cases still require targeted testing.
 
 ## Usage
 Ordinary signs with commands [FARM], [BREED], [TAME], [SPAWNER]. One 64 m zone per sign; modes combine; MaxZones defaults to 4. SPAWNER only supports greydwarf nests and surtling geysers (Spawner_imp_respawn), within the original trigger range and same zone as the sign. Vanilla respawn and base checks are retained. Ambient spawning is not enabled remotely.
@@ -15,7 +15,7 @@ dotnet build src/FarmChunkServer.csproj -c Release
 Only distribute the DLL and license notices. Back up your world before testing. Do not mix multiple FarmChunkServer DLL versions.
 
 ## Optional client integration (0.2.0)
-FarmChunkClient may request read-only statistics from the connected dedicated server on opening F2. Direct peer RPC, protocol v1, no unsolicited messages to vanilla clients, requests throttled to one per 5 seconds per peer, cached snapshot for 5 seconds. All connected players may see farm sector coordinates when Client integration / Share farm statistics is true (default). False returns disabled without farm data. No changes to farm mechanics. Counts include persistent ZDOs, ground item stack units, creature prefabs and spawner presence (not proof of spawning). No pregnancy or hunger state yet. Both mods work independently; runtime network tests required.
+[FarmChunkClient](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkClient/) may request read-only statistics from the connected dedicated server on opening F2. Direct peer RPC, protocol v1, no unsolicited messages to vanilla clients, requests throttled to one per 5 seconds per peer, cached snapshot for 5 seconds. All connected players may see farm sector coordinates when Client integration / Share farm statistics is true (default). False returns disabled without farm data. No changes to farm mechanics. Counts include persistent ZDOs, ground item stack units, creature prefabs and spawner presence (not proof of spawning). No pregnancy or hunger state yet. Both mods work independently. The author confirmed statistics and taming progress with FarmChunkClient 0.7.4; complete compatibility coverage remains pending.
 
 ## Farm names (0.3.0)
 Existing exact signs continue to work. Optional name after whitespace: `[BREED] Boars`, `[SPAWNER] Surtlings`, `[FARM] Workshop`. One name per sector; when multiple named signs disagree, lexicographically first name is used. Names are limited to 64 characters, control/markup characters stripped. Rename by editing the sign; remove the command to deactivate. RPC v1 statistics unchanged, with optional trailing encoded names field; old clients ignore it. No change to farm simulation or empty-server timer. No new extractor or crop features. Performance changes limited to avoiding a redundant classification in stats snapshot; profiling remains pending.
@@ -25,7 +25,8 @@ Add a normal sign `[TAME]` (or `[TAME] Asksvin taming`) inside the pen's sector.
 
 Use a separate `[BREED]` sign in the same sector to continue simulating completed tames and breeding. TAME alone does not retain fully tamed animals for remote simulation; nearby players still get vanilla behavior. Existing sector limits, sign names and empty-server timer apply. The new server config `[2 - Tamed Creatures] Simulate taming in loaded zones = true` can disable unattended taming independently of breeding. The stats protocol v1 retains the original response and names field; a second optional trailing field carries saved progress groups (up to 16 per sector, omitted count shown). Older clients can still read the original counts; new clients accept old responses. The percent reflects saved progress, not a guarantee of an actively advancing tick.
 
-### 0.4.0 acceptance checks (runtime required)
+### 0.4.0 additional acceptance checks
+Basic sign operation and taming progress display have passed author testing. The following broader scenarios are retained as a test plan, not a claim that every scenario has passed.
 - Start taming two animals (e.g. Asksvin) in one sector with food, wait for a successful tick, then leave while another player remains online. Observe F2 progress from another sector and return to check both animals. Include a completely untouched wild animal: it must not become remotely eligible.
 - Repeat with a hungry or alerted animal, with food exhausted, with the TAME sign removed, and after a server restart. Verify normal pauses and resumption, no artificial progress and no changes outside the tagged sector.
 - Test a TAME-only zone and then TAME + BREED; once tame, breeding must require BREED for unattended operation. Test night-spawned animals separately after their first tick and after dawn; no general despawn immunity is added. Test boundary crossings and normal player ownership transfer.

@@ -2,7 +2,7 @@
 
 Keep selected farm sectors active on a **dedicated Valheim server**, even when players are far away. Manage farms with ordinary wooden signs — no new items, no custom prefabs and no required client plugin.
 
-**Experimental version 0.4.0.** The server and client projects compile and automated statistics tests pass, but the latest taming mode still requires in-game validation. Back up your world before use. Do not rely on unattended farms until you have tested them in your own world.
+**Version 0.4.0 (experimental).** Production, breeding and selected spawners were tested in earlier server builds. The author has now also confirmed the `[TAME]` sign mode and server-reported taming progress in game with FarmChunkClient 0.7.4. Back up your world before use. Do not rely on unattended farms until you have tested them in your own world.
 
 ## Features
 
@@ -28,7 +28,11 @@ Keep selected farm sectors active on a **dedicated Valheim server**, even when p
 4. Remove any older FarmChunkServer DLL. Do not run competing chunk-loader plugins, including QuanChunkLoader, ChunkLoader or ChunkLoaderFix.
 5. Start the server and verify the BepInEx log. Players should not need a client mod. Check vanilla client connectivity on your test server.
 
-This package contains only the server plugin. FarmChunkClient is a separate project and is not included or required. Jotunn is not required.
+This package contains only the server plugin. [FarmChunkClient](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkClient/) is a separate optional client mod and is not included or required. Jotunn is not required.
+
+## Optional client companion
+
+Install [FarmChunkClient](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkClient/) on your own game client to display read-only farm statistics, creature counts, saved taming progress bars and temporary farm markers on the world map. It also provides standalone chunk boundaries and a chunk compass HUD. Version 0.7.4 uses [ValheimModCore 0.2.1](https://thunderstore.io/c/valheim/p/asboldyrev/ValheimModCore/) for its UI and settings. The server administrator can disable statistics sharing. Players without the client mod can still join; no client or Core installation is required on the dedicated server.
 
 ## Using signs
 
@@ -61,7 +65,7 @@ Active sectors keep priority if the limit is reached. Keep at least one player o
 - Animals and objects must remain in the applicable active sector. Test boundaries and ownership transitions.
 - Ordinary creature despawn rules are unchanged. This mod cannot restore disappeared animals.
 - Performance on large worlds, all creature types, egg hatching and compatibility with other mods are not comprehensively verified.
-- Early server builds were tested for production, boar breeding and greydwarf drops; the latest release needs fresh runtime checks, especially TAME and clean-client connections.
+- Basic `[TAME]` behavior and client progress display have been verified by the author. Full coverage of night-spawned animals, restarts, ownership transitions, empty-server behavior and clean-client compatibility remains limited.
 
 ## Source and feedback
 
