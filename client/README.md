@@ -41,7 +41,7 @@ Valheim world zones measure 64 × 64 metres. The overlay displays the current se
 
 ![Ground boundary in the current sector](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/596cdfaa9ecc941ac0ec00deae0a4892fa97ab81/client/docs/screenshots/04-ground-1x1.webp)
 
-The boundary overlay and compass HUD can be enabled independently. Wall height, line width and grid size are configurable.
+The chunk HUD always uses the shared mod arrow, with configurable size and camera-heading rotation. The boundary overlay and compass HUD can be enabled independently. Wall height, line width and grid size are configurable.
 
 ## Installation
 

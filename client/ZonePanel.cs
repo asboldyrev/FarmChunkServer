@@ -14,13 +14,10 @@ namespace FarmChunkClient
     internal sealed class ZonePanel
     {
         private readonly ConfigEntry<float> markerSize;
-        private readonly ConfigEntry<bool> vanillaMarker, showY, decimalHeight;
+        private readonly ConfigEntry<bool> showY, decimalHeight;
         private float seaLevel;
         private bool seaLevelKnown;
         private static readonly System.Reflection.FieldInfo WaterLevelField = HarmonyLib.AccessTools.Field(typeof(ZoneSystem), "m_waterLevel");
-        private UnityEngine.UI.Image mapMarker;
-        private Minimap lastMap;
-        private float nextMarkerLookup;
         private readonly ConfigEntry<int> top,scale;
         private readonly ConfigEntry<bool> showNearest, showMode;
         private Vector3 pos, center, forward;
@@ -34,7 +31,6 @@ namespace FarmChunkClient
             top = config.Bind("Panel","Top offset",20,new ConfigDescription("Distance from screen top in pixels.",new AcceptableValueRange<int>(0,400)));
             showNearest = config.Bind("Panel","Highlight nearest edge",true,"Highlight nearest boundary in Compact style.");
             markerSize = config.Bind("Panel","Player marker size",20f,new ConfigDescription("Arrow size in panel pixels.",new AcceptableValueRange<float>(10f,32f)));
-            vanillaMarker = config.Bind("Panel","Use vanilla player marker",true,"Reuse the minimap player arrow when available; otherwise draw a yellow arrow.");
             showY = config.Bind("Panel","Show Y coordinate",true,"Show absolute world Y below sea-relative height in Compact style.");
             decimalHeight = config.Bind("Panel","Show height decimal",true,"Show one decimal place for height and Y; false rounds to whole metres.");
             showMode = config.Bind("Panel","Show display mode",true,"Show render mode and grid size in Compact style.");
@@ -49,7 +45,6 @@ namespace FarmChunkClient
             s.AddToggle(showY,()=>H.L("Show world height Y","Показывать координату Y","Welt-Y anzeigen"));
             s.AddToggle(decimalHeight,()=>H.L("Decimal height","Дробная высота","Höhe mit Dezimalstelle"));
             s.AddToggle(showMode,()=>H.L("Show grid settings","Показывать параметры сетки","Gitterdaten anzeigen"));
-            s.AddToggle(vanillaMarker,()=>H.L("Use game player marker","Использовать игровой указатель","Spielermarker verwenden"));
             s.AddSlider(markerSize,()=>H.L("Marker size","Размер указателя","Markergröße"),10f,32f,v=>v.ToString("0"));
         }
         internal void Reset(){ready=false;canvas?.Visible(false);}
@@ -126,6 +121,7 @@ namespace FarmChunkClient
             directions[1].overflowMode=directions[3].overflowMode=TextOverflowModes.Overflow;
             marker=Ui.Node(square,"Player marker");
             playerImage=U.Paint(marker,Surface.Marker);playerImage.preserveAspect=true;
+            playerImage.sprite=U.Theme.Art(Surface.Marker);playerImage.color=Color.white;
             var info=U.Stack(window,"Sector values",0,UiLayout.CompactGap);Ui.Flexible(info);
             Tile(info,H.T("sector"),out sectorText);
             var elevation=Tile(info,H.T("height"),out heightText);
@@ -179,10 +175,6 @@ namespace FarmChunkClient
             marker.anchorMin=marker.anchorMax=new Vector2(x,z);marker.pivot=new Vector2(.5f,.5f);
             marker.anchoredPosition=Vector2.zero;marker.sizeDelta=Vector2.one*markerSize.Value;
             marker.localRotation=Quaternion.Euler(0,0,-Mathf.Atan2(forward.x,forward.z)*Mathf.Rad2Deg);
-            var source=vanillaMarker.Value?FindMapMarker():null;
-            var sprite=source!=null&&source.sprite!=null?source.sprite:U.Theme.Art(Surface.Marker);
-            if(playerImage.sprite!=sprite)playerImage.sprite=sprite;
-            playerImage.color=source!=null?new Color(source.color.r,source.color.g,source.color.b,1):Color.white;
         }
         internal void Render(bool visible)
         {
@@ -203,28 +195,6 @@ namespace FarmChunkClient
             float topOffset=Mathf.Clamp(top.Value/factor,8,Mathf.Max(8,sh-h-8));
             Ui.Place(window,new Vector2(.5f,1),new Vector2(.5f,1),0,-topOffset,width,h);
             UpdateMarker();
-        }
-
-        // Game-owned minimap sprite; do not mutate or destroy it.
-        private UnityEngine.UI.Image FindMapMarker()
-        {
-            var map=Minimap.instance;
-            if(lastMap!=map) { lastMap=map; mapMarker=null; nextMarkerLookup=0; }
-            if(mapMarker!=null && mapMarker.sprite!=null) return mapMarker;
-            if(map==null || Time.unscaledTime<nextMarkerLookup) return null;
-            nextMarkerLookup=Time.unscaledTime+5f;
-            foreach(var name in new[]{"m_smallPlayerMarker","m_largePlayerMarker"})
-            {
-                var field=HarmonyLib.AccessTools.Field(typeof(Minimap),name);
-                var value=field?.GetValue(map);
-                var component=value as Component;
-                var go=value as GameObject;
-                var image=value as UnityEngine.UI.Image;
-                if(image==null && component!=null) image=component.GetComponent<UnityEngine.UI.Image>() ?? component.GetComponentInChildren<UnityEngine.UI.Image>(true);
-                if(image==null && go!=null) image=go.GetComponent<UnityEngine.UI.Image>() ?? go.GetComponentInChildren<UnityEngine.UI.Image>(true);
-                if(image!=null && image.sprite!=null) { mapMarker=image; return image; }
-            }
-            return null;
         }
 
         private string HeightNumber(float value,bool signed)
