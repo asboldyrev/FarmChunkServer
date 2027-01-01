@@ -151,7 +151,7 @@ namespace QuanChunkLoader.Core
                     var prefab=ZNetScene.instance.GetPrefab(zdo.GetPrefab());
                     if(prefab==null) continue;
                     string name=prefab.name;
-                    if(farm && kind==Kind.Station && ProductionStats.TryRead(prefab,instance,zdo.GetOwner()==session,out var reading))
+                    if(farm && kind==Kind.Station && ProductionStats.TryRead(prefab,instance!=null?instance.gameObject:null,zdo.GetOwner()==session,out var reading))
                         ProductionStats.Add(stations,name,reading);
                     if(name=="Spawner_GreydwarfNest") nests++;
                     if(name=="Spawner_imp_respawn") geysers++;
