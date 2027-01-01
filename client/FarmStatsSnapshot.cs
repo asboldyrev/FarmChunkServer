@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using FarmChunk.Shared;
 
 namespace FarmChunkClient
 {
@@ -21,6 +22,15 @@ namespace FarmChunkClient
             internal string Name;
             internal int Percent, Count;
         }
+        internal sealed class ProductionEntry
+        {
+            internal string Name;
+            internal ProductionStatus Status;
+            internal int Count;
+            internal long? Queue, Output;
+            internal double? Fuel;
+            internal int? Min, Max;
+        }
         internal sealed class Farm
         {
             internal string Sector, Mode, Loaded, Name="";
@@ -28,6 +38,10 @@ namespace FarmChunkClient
             internal int Objects, Owned, Instances, Nests, Geysers, MoreCreatures, MoreItems;
             internal readonly List<Entry> Creatures = new List<Entry>();
             internal readonly List<Entry> Items = new List<Entry>();
+            internal bool HasProductionData;
+            internal long MoreProduction;
+            internal readonly List<ProductionEntry> Production = new List<ProductionEntry>();
+            internal bool HasMode(string mode)=>Mode.Split(',').Any(m=>m.Trim().Equals(mode,StringComparison.OrdinalIgnoreCase));
             internal bool HasTamingData;
             internal long MoreTaming;
             internal readonly List<TamingEntry> Taming = new List<TamingEntry>();
@@ -48,12 +62,24 @@ namespace FarmChunkClient
                     x.Objects!=y.Objects||x.Owned!=y.Owned||x.Instances!=y.Instances||x.Nests!=y.Nests||x.Geysers!=y.Geysers||
                     x.MoreCreatures!=y.MoreCreatures||x.MoreItems!=y.MoreItems||x.HasTamingData!=y.HasTamingData||
                     x.MoreTaming!=y.MoreTaming||!SameEntries(x.Creatures,y.Creatures)||!SameEntries(x.Items,y.Items)||
-                    x.Taming.Count!=y.Taming.Count)return false;
+                    x.Taming.Count!=y.Taming.Count||x.HasProductionData!=y.HasProductionData||
+                    x.MoreProduction!=y.MoreProduction||!SameProduction(x.Production,y.Production))return false;
                 for(int n=0;n<x.Taming.Count;n++)
                 {
                     var p=x.Taming[n];var q=y.Taming[n];
                     if(p.Name!=q.Name||(!ignorePercent&&p.Percent!=q.Percent)||p.Count!=q.Count)return false;
                 }
+            }
+            return true;
+        }
+        private static bool SameProduction(List<ProductionEntry> a,List<ProductionEntry> b)
+        {
+            if(a.Count!=b.Count)return false;
+            for(int i=0;i<a.Count;i++)
+            {
+                var x=a[i];var y=b[i];
+                if(x.Name!=y.Name||x.Status!=y.Status||x.Count!=y.Count||x.Queue!=y.Queue||
+                    x.Fuel!=y.Fuel||x.Output!=y.Output||x.Min!=y.Min||x.Max!=y.Max)return false;
             }
             return true;
         }
@@ -146,6 +172,60 @@ namespace FarmChunkClient
                 catch(System.Text.DecoderFallbackException) { }
             }
         }
+        // A missing extension means an older server; a present empty one means no production in FARM zones.
+        internal void ApplyProduction(string payload)
+        {
+            if(payload==null||payload.Length>128000)return;
+            foreach(var farm in Farms)
+            {
+                farm.HasProductionData=farm.HasMode("Farm");farm.MoreProduction=0;farm.Production.Clear();
+            }
+            foreach(var line in payload.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts=line.Split('\t');
+                if(parts.Length!=9&&parts.Length!=4)continue;
+                var farm=Farms.FirstOrDefault(f=>f.HasProductionData&&parts[0]==f.X+","+f.Z);
+                if(farm==null)continue;
+                if(parts.Length==4&&parts[1]=="-"&&parts[2]=="-")
+                {
+                    if(long.TryParse(parts[3],NumberStyles.None,CultureInfo.InvariantCulture,out var omitted)&&omitted>0)
+                        farm.MoreProduction=omitted;
+                    continue;
+                }
+                if(parts.Length!=9||farm.Production.Count>=32||
+                    !Enum.TryParse<ProductionStatus>(parts[2],out var status)||status.ToString()!=parts[2]||
+                    !Enum.IsDefined(typeof(ProductionStatus),status)||
+                    !int.TryParse(parts[3],NumberStyles.None,CultureInfo.InvariantCulture,out var count)||count<=0||
+                    !Quantity(parts[4],out var queue)||!FuelAmount(parts[5],out var fuel)||!Quantity(parts[6],out var output)||
+                    !Quantity(parts[7],out var min)||!Quantity(parts[8],out var max)||
+                    min.HasValue!=max.HasValue||min>99||max>99||min>max)continue;
+                try
+                {
+                    var bytes=Convert.FromBase64String(parts[1]);
+                    if(bytes.Length==0||bytes.Length>96)continue;
+                    var name=new System.Text.UTF8Encoding(false,true).GetString(bytes);
+                    if(name.Any(c=>char.IsControl(c)||c=='<'||c=='>')||
+                        farm.Production.Any(e=>e.Name==name&&e.Status==status))continue;
+                    farm.Production.Add(new ProductionEntry{Name=name,Status=status,Count=count,Queue=queue,
+                        Fuel=fuel,Output=output,Min=(int?)min,Max=(int?)max});
+                }
+                catch(FormatException) { }
+                catch(System.Text.DecoderFallbackException) { }
+            }
+        }
+        private static bool Quantity(string text,out long? result)
+        {
+            result=null;if(text=="-")return true;
+            if(!long.TryParse(text,NumberStyles.None,CultureInfo.InvariantCulture,out var amount))return false;
+            result=amount;return true;
+        }
+        private static bool FuelAmount(string text,out double? result)
+        {
+            result=null;if(text=="-")return true;
+            if(!double.TryParse(text,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out var amount)||
+                double.IsNaN(amount)||double.IsInfinity(amount)||amount<0)return false;
+            result=amount;return true;
+        }
         internal static bool TryParse(string body,out FarmStatsSnapshot result)
         {
             result=null;
@@ -175,3 +255,4 @@ namespace FarmChunkClient
         }
     }
 }
+

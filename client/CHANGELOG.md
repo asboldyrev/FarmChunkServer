@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 — experimental
+
+- Show production for FARM sectors, grouped by prefab and status, with optional detailed quantities and progress ranges.
+- Localize production status and use vanilla piece names/icons when available.
+- Preserve the existing optional protocol and previous server compatibility. Runtime testing is pending.
+
 ## 0.7.4 — public shared UI update
 
 - Require ValheimModCore 0.2.1 and use its shared panel, button, icon-button and layout APIs.
@@ -21,3 +27,4 @@
 - Previous experimental layouts and legacy F6–F9 bindings are retired.
 
 No server protocol or farm simulation changes. First public client package; earlier versions were experimental development builds.
+

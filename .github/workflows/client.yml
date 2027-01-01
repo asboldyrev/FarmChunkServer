@@ -1,8 +1,8 @@
 name: Build FarmChunkClient
 on:
   push:
-    branches: [experimental/client-0.7.4, release/client-0.7.4]
-    paths: ['client/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', '.github/workflows/client.yml']
+    branches: [experimental/client-0.7.4, release/client-0.7.4, experimental/farm-production-0.5.0]
+    paths: ['client/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', 'src/Core/ProductionState.cs', 'src/Core/FarmSignCommand.cs', '.github/workflows/client.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
       - run: dotnet build client/FarmChunkClient.csproj -c Release --no-restore -p:CoreRoot="${{ github.workspace }}/_core"
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.7.4
+          name: FarmChunkClient-0.8.0
           path: |
             client/bin/Release/net462/FarmChunkClient.dll
             client/README.md
@@ -35,7 +35,7 @@ jobs:
         run: python3 client/package_mod.py
       - uses: actions/upload-artifact@v4
         with:
-          name: FarmChunkClient-0.7.4-Thunderstore
+          name: FarmChunkClient-0.8.0-Thunderstore
           path: client/dist/*.zip
           if-no-files-found: error
       - name: Package both compatible DLLs for manual local testing
@@ -45,6 +45,7 @@ jobs:
           cp client/bin/Release/net462/FarmChunkClient.dll local-test/FarmChunkClient/
       - uses: actions/upload-artifact@v4
         with:
-          name: Core-0.2.1-FarmChunkClient-0.7.4-local-test
+          name: Core-0.2.1-FarmChunkClient-0.8.0-local-test
           path: local-test/
           if-no-files-found: error
+

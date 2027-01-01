@@ -85,6 +85,42 @@ namespace FarmChunkClient
             return state.Length==0?display:display+" ("+ClientUi.T("state."+state)+")";
         }
         internal Sprite Icon(string name,bool creature) => Get(Raw(name,creature,out _),creature).Icon;
+        private Asset GetStation(string raw)
+        {
+            if(scene!=ZNetScene.instance){cache.Clear();scene=ZNetScene.instance;}
+            var key="P:"+raw;
+            if(cache.TryGetValue(key,out var asset))return asset;
+            asset=new Asset();
+            try
+            {
+                var prefab=scene!=null?scene.GetPrefab(raw):null;
+                var piece=prefab!=null?prefab.GetComponent<Piece>():null;
+                if(piece!=null)
+                {
+                    asset.Token=piece.m_name;
+                    asset.Icon=piece.m_icon;
+                }
+                cache[key]=asset;
+            }
+            catch(Exception){cache[key]=asset;}
+            return asset;
+        }
+        internal string StationName(string raw,bool localize)
+        {
+            if(!localize)return raw;
+            try
+            {
+                var token=GetStation(raw).Token;
+                if(!string.IsNullOrEmpty(token)&&Localization.instance!=null)
+                {
+                    var translated=Localization.instance.Localize(token);
+                    if(!string.IsNullOrEmpty(translated)&&!translated.StartsWith("$")&&!translated.StartsWith("["))return translated;
+                }
+            }
+            catch(Exception){}
+            return raw;
+        }
+        internal Sprite StationIcon(string raw)=>GetStation(raw).Icon;
         internal static bool CanDrawIcon(Sprite sprite)
         {
             if(sprite==null) return false;
@@ -98,3 +134,4 @@ namespace FarmChunkClient
         }
     }
 }
+

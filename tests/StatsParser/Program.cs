@@ -2,6 +2,7 @@ using System;
 using FarmChunkClient;
 using ValheimModCore.UI;
 using QuanChunkLoader.Core;
+using FarmChunk.Shared;
 internal static class Program
 {
     private static void Check(bool ok,string name)
@@ -50,6 +51,48 @@ internal static class Program
         Check(TamingProgress.TryPercent(1800,900,out var half) && half==50,"half progress");
         Check(TamingProgress.TryPercent(1800,0,out var done) && done==99,"not 100 before tamed flag");
         Check(!TamingProgress.TryPercent(0,0,out _) && !TamingProgress.TryPercent(1800,float.NaN,out _) && !TamingProgress.TryPercent(1800,1801,out _),"invalid durations and timers");
+        var modes=FarmSignCommand.Parse(" [tame+breed] Север ",out var farmName);
+        Check(modes==(FarmMode.Tame|FarmMode.Breed)&&farmName=="Север","combined sign and name");
+        Check(FarmSignCommand.Parse("[BREED+TAME]",out _)==modes,"reversed combined sign");
+        Check(FarmSignCommand.Parse("[BREED]",out _)==FarmMode.Breed&&FarmSignCommand.Parse("[TAME]",out _)==FarmMode.Tame&&
+              FarmSignCommand.Parse("[FARM]",out _)==FarmMode.Farm&&FarmSignCommand.Parse("[SPAWNER]",out _)==FarmMode.Spawner,"old signs unchanged");
+        Check(FarmSignCommand.Parse("[TAME+BREED]typo",out _)==FarmMode.None&&FarmSignCommand.Parse("[FARM+TAME]",out _)==FarmMode.None,"strict command boundary");
+        Check(!data.Farms[1].HasProductionData,"old server has no production extension");
+        var smelter=Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("smelter"));
+        var working="27,27\t"+smelter+"\tWorking\t2\t10\t8.5\t-\t15\t42\n";
+        var noFuel="27,27\t"+smelter+"\tNoFuel\t1\t3\t0\t-\t-\t-\n";
+        var wrongSector="-6,-6\t"+smelter+"\tWorking\t1\t1\t1\t-\t-\t-\n";
+        var invalid="27,27\t%%%\tWorking\t1\t1\t1\t-\t-\t-\n"+
+          "27,27\t"+smelter+"\tFull\t1\t-1\t1\t-\t-\t-\n"+
+          "27,27\t"+smelter+"\t999\t1\t1\t1\t-\t-\t-\n"+
+          "27,27\t"+smelter+"\tFull\t1\t1\t1\t-\t80\t20\n";
+        data.ApplyProduction(working+noFuel+working+wrongSector+invalid+"27,27\t-\t-\t4\n");
+        var production=data.Farms[1].Production;
+        Check(data.Farms[1].HasProductionData&&!data.Farms[0].HasProductionData&&data.Farms[0].Production.Count==0,"production only in FARM sectors");
+        Check(production.Count==2&&production[0].Name=="smelter"&&production[0].Status==ProductionStatus.Working&&
+            production[0].Count==2&&production[0].Fuel==8.5&&production[0].Queue==10&&production[0].Min==15&&production[0].Max==42,"production groups, quantities, range and invalid records");
+        Check(production[1].Output==null&&production[1].Fuel==0&&data.Farms[1].MoreProduction==4,"unknown differs from zero and omitted count");
+        Check(FarmStatsSnapshot.TryParse(snapshot,out var p1),"production equality fixture A");
+        Check(FarmStatsSnapshot.TryParse(snapshot,out var p2),"production equality fixture B");
+        p1.ApplyProduction(working);p2.ApplyProduction(working);
+        Check(FarmStatsSnapshot.SameContent(p1,p2)&&FarmStatsSnapshot.SameLayout(p1,p2),"unchanged production does not rebuild");
+        p2.ApplyProduction(noFuel);
+        Check(!FarmStatsSnapshot.SameContent(p1,p2)&&!FarmStatsSnapshot.SameLayout(p1,p2),"production status change rebuilds");
+        p2.ApplyProduction(working.Replace("8.5","9.5"));
+        Check(!FarmStatsSnapshot.SameLayout(p1,p2),"production quantity change rebuilds");
+        data.ApplyProduction("");
+        Check(data.Farms[1].HasProductionData&&data.Farms[1].Production.Count==0&&data.Farms[1].MoreProduction==0,"empty production clears old values");
+        Check(ProductionRules.Smelter(true,0,true,0,true,true,true,true)==ProductionStatus.NoInputOrFuel,"both consumables absent");
+        Check(ProductionRules.Smelter(true,2,true,0,true,true,true,true)==ProductionStatus.NoFuel,"empty fuel");
+        Check(ProductionRules.Smelter(true,2,false,null,true,true,false,true)==ProductionStatus.NoWind,"windmill no power");
+        Check(ProductionRules.Smelter(true,2,true,1,true,false,true,true)==ProductionStatus.SmokeBlocked,"blocked smoke");
+        Check(ProductionRules.Smelter(true,2,true,1,false,true,true,true)==ProductionStatus.NoRoof,"roof required");
+        Check(ProductionRules.Smelter(true,2,true,1,true,true,true,false)==ProductionStatus.Queued,"remote-owner state conservative");
+        Check(ProductionRules.Smelter(true,2,true,1,true,true,null,true)==ProductionStatus.Unknown,"missing live power state");
+        Check(ProductionRules.Smelter(false,null,true,1,true,true,true,true)==ProductionStatus.Working,"fuel-only producer");
+        Check(ProductionRules.Percent(10,20)==50&&ProductionRules.Percent(20,20)==99&&ProductionRules.Percent(null,20)==null,"production progress bounds");
+        foreach(ProductionStatus status in Enum.GetValues(typeof(ProductionStatus)))
+            Check(ClientLabels.Get("production.state."+status,"ru")!=""&&ClientLabels.Get("production.state."+status,"de")!="","production label "+status);
         Check(ValheimDesign.Id=="valheim-native" && ValheimDesign.Version=="1.1.1","native theme identity");
         foreach(Tone tone in Enum.GetValues(typeof(Tone)))
             Check(System.Text.RegularExpressions.Regex.IsMatch(ValheimDesign.Hex(tone),"^#[0-9A-F]{6}$"),"theme tone "+tone);
@@ -61,3 +104,4 @@ internal static class Program
         Check(ClientLabels.Get("status.connected","ru",12).Contains("12") && ClientLabels.Get("nonexistent","de")=="","formatted labels and no visible missing keys");
     }
 }
+

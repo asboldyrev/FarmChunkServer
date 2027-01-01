@@ -3,7 +3,7 @@ using HarmonyLib;
 using QuanChunkLoader.Core;
 namespace QuanChunkLoader
 {
-    [BepInPlugin("local.valheim.farmchunkserver", "FarmChunkServer", "0.4.0")]
+    [BepInPlugin("local.valheim.farmchunkserver", "FarmChunkServer", "0.5.0")]
     [BepInIncompatibility("quandru.QuanChunkLoader")]
     [BepInIncompatibility("com.Frogger.ChunkLoader")]
     [BepInIncompatibility("com.zeecamelsnake.ChunkLoaderFix")]
@@ -26,7 +26,7 @@ namespace QuanChunkLoader
                 gameObject.AddComponent<ServerLoader>();
                 StatsRpc.Bind(Config);
                 gameObject.AddComponent<StatsRpc>();
-                Logger.LogInfo("FarmChunkServer 0.4.0 loaded");
+                Logger.LogInfo("FarmChunkServer 0.5.0 loaded");
             }
             catch (System.Exception ex)
             {
@@ -38,3 +38,4 @@ namespace QuanChunkLoader
         private void OnDestroy() { harmony.UnpatchSelf(); }
     }
 }
+

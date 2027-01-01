@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using BepInEx.Configuration;
 using UnityEngine;
+using FarmChunk.Shared;
 
 namespace QuanChunkLoader.Core
 {
@@ -18,7 +19,7 @@ namespace QuanChunkLoader.Core
         private readonly HashSet<ZRpc> live = new HashSet<ZRpc>();
         private readonly List<ZDO> scratch = new List<ZDO>();
         private float nextPoll, cacheUntil;
-        private string cached = "", cachedNames = "", cachedTaming = "";
+        private string cached = "", cachedNames = "", cachedTaming = "", cachedProduction = "";
         private bool warned;
         internal static void Bind(ConfigFile config)
         {
@@ -29,7 +30,7 @@ namespace QuanChunkLoader.Core
         {
             if (!ServerLoader.Running || ZNet.instance == null)
             {
-                peers.Clear(); cacheUntil=0; cached=""; cachedNames=""; cachedTaming=""; return;
+                peers.Clear(); cacheUntil=0; cached=""; cachedNames=""; cachedTaming=""; cachedProduction=""; return;
             }
             if (Time.realtimeSinceStartup < nextPoll) return;
             nextPoll=Time.realtimeSinceStartup+1f;
@@ -71,7 +72,7 @@ namespace QuanChunkLoader.Core
                 {
                     if(now>=cacheUntil)
                     {
-                        cached=Snapshot(out cachedTaming);
+                        cached=Snapshot(out cachedTaming,out cachedProduction);
                         cachedNames=NamesSnapshot();
                         cacheUntil=now+5f;
                     }
@@ -82,6 +83,8 @@ namespace QuanChunkLoader.Core
                 result.Write(share.Value?cachedNames:"");
                 // Second optional field; the original six lines per farm and protocol v1 stay unchanged.
                 result.Write(share.Value?cachedTaming:"");
+                // Third optional trailing field: absent on servers before 0.5.0.
+                result.Write(share.Value?cachedProduction:"");
                 rpc.Invoke(Response,result);
             }
             catch(Exception e) { Warn(e); }
@@ -118,10 +121,11 @@ namespace QuanChunkLoader.Core
                 sb.Append(zone.x).Append(',').Append(zone.y).Append("\t-\t-1\t")
                     .Append(groups.Skip(16).Sum(x=>(long)x.Value)).AppendLine();
         }
-        private string Snapshot(out string taming)
+        private string Snapshot(out string taming,out string production)
         {
             var sb=new StringBuilder();
             var tamingText=new StringBuilder();
+            var productionText=new StringBuilder();
             sb.AppendLine("Active zones: "+Observers.Forced.Count+" / "+FarmSigns.MaxZones+"    Waiting: "+FarmSigns.WaitingZones);
             sb.AppendLine("Players online: "+ZNet.instance.GetNrOfPlayers());
             var session=ZDOMan.GetSessionID();
@@ -133,6 +137,8 @@ namespace QuanChunkLoader.Core
                 var animals=new Dictionary<string,int>();
                 var drops=new Dictionary<string,int>();
                 var progress=new Dictionary<string,int>();
+                bool farm=FarmSigns.HasFarm(zone);
+                var stations=new Dictionary<Tuple<string,ProductionStatus>,ProductionStats.Group>();
                 foreach(var zdo in scratch)
                 {
                     if(zdo==null || !zdo.Persistent || !zdo.GetSector().Equals(zone)) continue;
@@ -140,10 +146,13 @@ namespace QuanChunkLoader.Core
                     if(kind==Kind.Player) continue;
                     total++;
                     if(zdo.GetOwner()==session) owned++;
-                    if(ZNetScene.instance.FindInstance(zdo)!=null) instances++;
+                    var instance=ZNetScene.instance.FindInstance(zdo);
+                    if(instance!=null) instances++;
                     var prefab=ZNetScene.instance.GetPrefab(zdo.GetPrefab());
                     if(prefab==null) continue;
                     string name=prefab.name;
+                    if(farm && kind==Kind.Station && ProductionStats.TryRead(prefab,instance,zdo.GetOwner()==session,out var reading))
+                        ProductionStats.Add(stations,name,reading);
                     if(name=="Spawner_GreydwarfNest") nests++;
                     if(name=="Spawner_imp_respawn") geysers++;
                     if(kind==Kind.Creature)
@@ -167,10 +176,13 @@ namespace QuanChunkLoader.Core
                 sb.AppendLine("Spawners present: "+nests+" nests, "+geysers+" geysers");
                 sb.AppendLine("Ground item units: "+Counts(drops,16));
                 AppendTaming(tamingText,zone,progress);
+                if(farm)ProductionStats.Append(productionText,zone,stations);
             }
             taming=tamingText.ToString();
+            production=productionText.ToString();
             var value=sb.ToString();
             return value.Length>24000?value.Substring(0,24000):value;
         }
     }
 }
+

@@ -4,13 +4,13 @@ using System.Linq;
 using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
+using Mode = QuanChunkLoader.Core.FarmMode;
 
 namespace QuanChunkLoader.Core
 {
     // Server-only adapter. No new prefabs, client RPCs or fake player objects.
     internal static class FarmSigns
     {
-        [Flags] private enum Mode { None = 0, Farm = 1, Breed = 2, Spawner = 4, Tame = 8 }
         private static ConfigEntry<int> _max;
         private static ConfigEntry<bool> _enabled;
         private static Dictionary<Vector2s, Mode> _modes = new Dictionary<Vector2s, Mode>();
@@ -34,26 +34,6 @@ namespace QuanChunkLoader.Core
         {
             _modes.Clear(); _names.Clear(); _phantoms.Clear(); _next = 0; _lastError = null; _lastIgnored = 0;
             SignIds.Clear(); SignPrefabs.Clear(); _nextReconcile = 0; _reconciled = false;
-        }
-
-        private static Mode ReadMode(string text,out string name)
-        {
-            name="";
-            text=(text??"").Trim();
-            int end=text.IndexOf(']');
-            if(end<0 || (end+1<text.Length && !char.IsWhiteSpace(text[end+1]))) return Mode.None;
-            Mode mode;
-            switch(text.Substring(0,end+1).ToUpperInvariant())
-            {
-                case "[FARM]": mode=Mode.Farm;break;
-                case "[BREED]": mode=Mode.Breed;break;
-                case "[TAME]": mode=Mode.Tame;break;
-                case "[SPAWNER]": mode=Mode.Spawner;break;
-                default:return Mode.None;
-            }
-            name=new string(text.Substring(end+1).Select(c=>char.IsControl(c)||c=='<'||c=='>'?' ':c).ToArray()).Trim();
-            if(name.Length>64) name=name.Substring(0,64).Trim();
-            return mode;
         }
 
         internal static void Tick()
@@ -83,7 +63,7 @@ namespace QuanChunkLoader.Core
                     {
                         var zdo = ZDOMan.instance.GetZDO(id);
                         if (!IsSign(zdo)) { SignIds.Remove(id); continue; }
-                        var mode = ReadMode(zdo.GetString(ZDOVars.s_text, ""),out var name);
+                        var mode = FarmSignCommand.Parse(zdo.GetString(ZDOVars.s_text, ""),out var name);
                         if (mode == Mode.None) continue;
                         var zone = zdo.GetSector();
                         if(name.Length>0 && (!names.TryGetValue(zone,out var oldName) || string.CompareOrdinal(name,oldName)<0)) names[zone]=name;
@@ -162,6 +142,7 @@ namespace QuanChunkLoader.Core
         internal static int Count => _modes.Count;
         internal static int MaxZones => _max.Value;
         internal static int WaitingZones => _lastIgnored;
+        internal static bool HasFarm(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Farm) != 0;
         internal static bool Breeds(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Breed) != 0;
         internal static bool Tames(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Tame) != 0;
         internal static bool HasSpawner(Vector2s zone) => _modes.TryGetValue(zone, out var mode) && (mode & Mode.Spawner) != 0;
@@ -202,3 +183,4 @@ namespace QuanChunkLoader.Core
         }
     }
 }
+

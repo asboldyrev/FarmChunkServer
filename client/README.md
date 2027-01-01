@@ -8,6 +8,8 @@ Powered by [ValheimModCore](https://thunderstore.io/c/valheim/p/asboldyrev/Valhe
 
 Version 0.7.4 has been tested in-game by the author, including the shared UI, farm statistics, and the server's `[TAME]` mode. Screenshots below show the previous client release; the new shared component styling is similar.
 
+Version 0.8.0 is experimental and needs in-game validation.
+
 ## Farm statistics
 
 ![Farm statistics panel in game](https://raw.githubusercontent.com/asboldyrev/FarmChunkServer/596cdfaa9ecc941ac0ec00deae0a4892fa97ab81/client/docs/screenshots/01-farm-statistics.webp)
@@ -16,6 +18,7 @@ Version 0.7.4 has been tested in-game by the author, including the shared UI, fa
 - Named farms, modes, sector coordinates, loaded state and object counts.
 - Creature counts, ground item stack quantities and supported spawner presence.
 - Saved taming progress bars from ValheimModCore, grouped by creature and percentage with group counts, when reported by the server. Progress-only updates reuse existing bars when the group layout is unchanged.
+- Production section for FARM sectors from FarmChunkServer 0.5.0: building names/icons, counts by status, input, fuel, stored/ready units and progress when available. Detailed mode shows quantities; Compact shows states and building counts. Unknown or unloaded states are explicit.
 - Collapsible farm cards, sorting by count or name, optional game-language names and icons.
 - Optional temporary farm markers on the world map.
 - Automatic refresh approximately every 10 seconds while statistics or the large map is open. Identical replies update the freshness timer without recreating the panel.
@@ -49,7 +52,7 @@ Install FarmChunkClient with r2modman or Thunderstore Mod Manager. Required clie
 
 For a manual installation, place FarmChunkClient.dll in BepInEx/plugins and install both dependencies separately. Remove older copies of the client DLL before upgrading. No server installation of FarmChunkClient or ValheimModCore is required.
 
-For remote statistics, the dedicated server must run a compatible [FarmChunkServer](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkServer/) version (0.4.0 or a compatible later version for taming progress). Earlier v1 responses may provide fewer fields.
+For remote statistics, the dedicated server must run a compatible [FarmChunkServer](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkServer/) version (0.4.0 or a compatible later version for taming progress). Production requires FarmChunkServer 0.5.0. Earlier v1 responses may provide fewer fields.
 
 ## In-game settings
 
@@ -73,6 +76,7 @@ Use the General section to change shared interface scale, density, opacity and l
 
 Client-only BepInEx 5 plugin. No custom prefabs, additional game assets or mandatory server mod. The client does not modify world saves or farm simulation. Statistics are unavailable if the server does not support or allow the RPC. The author confirmed the 0.7.4 client interface and taming progress in game. Compatibility with every game version and third-party UI mod is not guaranteed.
 
-Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/release/client-0.7.4) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
+Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/experimental/farm-production-0.5.0) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
 
 MIT license. See LICENSE and THIRD-PARTY-NOTICES.md. Native UI is supplied by ValheimModCore; no copied third-party UI assets are included.
+

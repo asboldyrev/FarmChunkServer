@@ -8,6 +8,7 @@ using ValheimModCore;
 using ValheimModCore.UI;
 using TMPro;
 using UnityEngine.UI;
+using FarmChunk.Shared;
 using H = FarmChunkClient.ClientUi;
 
 namespace FarmChunkClient
@@ -49,7 +50,7 @@ namespace FarmChunkClient
             log=logger;
             integration=config.Bind("Server integration","Enabled",true,"Enable optional stats discovery on first opening the F2 panel. False sends no requests.");
             panelMode=config.Bind("Server integration","Panel mode",PanelMode.Detailed,"Detailed shows all fields; Compact omits ownership and instance metrics.");
-            showEmpty=config.Bind("Server integration","Show empty sections",true,"Show empty creature, spawner and ground item sections; false hides them.");
+            showEmpty=config.Bind("Server integration","Show empty sections",true,"Show empty creature, production, spawner and ground item sections; false hides them.");
             sortItems=config.Bind("Server integration","Sort ground items by count",true,"Sort both creatures and items by descending quantity; false sorts their displayed names alphabetically. Existing key retained.");
             localized=config.Bind("Server integration","Localized names",true,"Use game-language item and creature names when available.");
             icons=config.Bind("Server integration","Show icons",true,"Use item icons and creature trophy icons when available.");
@@ -144,6 +145,7 @@ namespace FarmChunkClient
                     {
                         incoming.ApplyNames(result.ReadString());
                         incoming.ApplyTaming(result.ReadString());
+                        incoming.ApplyProduction(result.ReadString());
                     }
                     catch(System.IO.EndOfStreamException) {} catch(System.IO.IOException) {} catch(ArgumentException) {}
                 }
@@ -249,7 +251,7 @@ namespace FarmChunkClient
         private void Taming(Transform parent,FarmStatsSnapshot.Farm f)
         {
             bool show=f.HasTamingData&&(f.Taming.Count>0||f.MoreTaming>0||
-                (showEmpty.Value&&f.Mode.Split(',').Any(m=>m.Trim().Equals("Tame",StringComparison.OrdinalIgnoreCase))));
+                (showEmpty.Value&&f.HasMode("Tame")));
             if(!show)return;
             Heading(parent,H.T("taming"));Note(parent,H.T("taming.note"));
             var rows=U.Stack(parent,"Taming rows",0,3);
@@ -269,6 +271,62 @@ namespace FarmChunkClient
                 }
             }
             if(f.MoreTaming>0)Note(parent,H.T("taming.more",f.MoreTaming));
+        }
+        private static Tone ProductionTone(ProductionStatus status)
+        {
+            switch(status)
+            {
+                case ProductionStatus.Working:
+                case ProductionStatus.Fermenting:return Tone.Success;
+                case ProductionStatus.Full:
+                case ProductionStatus.Ready:return Tone.Accent;
+                case ProductionStatus.NoFuel:
+                case ProductionStatus.NoInputOrFuel:
+                case ProductionStatus.NoRoof:
+                case ProductionStatus.SmokeBlocked:
+                case ProductionStatus.NoWind:
+                case ProductionStatus.Blocked:
+                case ProductionStatus.WrongBiome:
+                case ProductionStatus.NoSpace:
+                case ProductionStatus.Exposed:
+                case ProductionStatus.NoRoot:
+                case ProductionStatus.RootDepleted:
+                case ProductionStatus.NoFire:
+                case ProductionStatus.Burnt:return Tone.Warning;
+                default:return Tone.Muted;
+            }
+        }
+        private void Production(Transform parent,FarmStatsSnapshot.Farm f)
+        {
+            if(!f.HasProductionData||(!showEmpty.Value&&f.Production.Count==0&&f.MoreProduction==0))return;
+            Heading(parent,H.T("production"));
+            if(f.Production.Count==0)Pair(parent,H.T("none"),"—",tone:Tone.Muted);
+            var groups=f.Production.GroupBy(e=>e.Name).OrderBy(g=>assets.StationName(g.Key,localized.Value),StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(g=>g.Key,StringComparer.Ordinal).ToArray();
+            if(sortItems.Value)groups=groups.OrderByDescending(g=>g.Sum(e=>(long)e.Count)).ToArray();
+            var rowIcons=icons.Value?groups.Select(g=>assets.StationIcon(g.Key)).ToArray():null;
+            bool reserve=rowIcons!=null&&rowIcons.Any(FarmDisplayAssets.CanDrawIcon);
+            for(int n=0;n<groups.Length;n++)
+            {
+                var group=groups[n];
+                var icon=reserve&&FarmDisplayAssets.CanDrawIcon(rowIcons[n])?rowIcons[n]:null;
+                var block=U.Stack(parent,"Production type",0,2);
+                Pair(block,assets.StationName(group.Key,localized.Value),"×"+group.Sum(e=>(long)e.Count),icon,reserve);
+                var states=U.Stack(block,"Production states",UiLayout.CompactPadding,2);
+                foreach(var e in group.OrderByDescending(e=>e.Count).ThenBy(e=>e.Status))
+                {
+                    Pair(states,H.T("production.state."+e.Status),"×"+e.Count,tone:ProductionTone(e.Status));
+                    if(panelMode.Value!=PanelMode.Detailed)continue;
+                    var details=new List<string>();
+                    if(e.Queue.HasValue)details.Add(H.T("production.queue",e.Queue.Value));
+                    if(e.Fuel.HasValue)details.Add(H.T("production.fuel",e.Fuel.Value.ToString("0.#",System.Globalization.CultureInfo.CurrentCulture)));
+                    if(e.Output.HasValue)details.Add(H.T("production.output",e.Output.Value));
+                    if(e.Min.HasValue&&e.Max.HasValue)
+                        details.Add(H.T("production.progress",e.Min==e.Max?e.Min+"%":e.Min+"–"+e.Max+"%"));
+                    if(details.Count>0)Note(states,string.Join(" · ",details));
+                }
+            }
+            if(f.MoreProduction>0)Note(parent,H.T("production.more",f.MoreProduction));
         }
         private IEnumerable<FarmStatsSnapshot.Entry> Sorted(List<FarmStatsSnapshot.Entry> entries,bool creature)
         {
@@ -305,6 +363,7 @@ namespace FarmChunkClient
             else Pair(facts,H.T("objects"),f.Objects.ToString());
             Section(card,H.T("creatures"),Sorted(f.Creatures,true),f.MoreCreatures,true);
             Taming(card,f);
+            Production(card,f);
             var spawners=new List<FarmStatsSnapshot.Entry>();
             if(f.Nests>0)spawners.Add(new FarmStatsSnapshot.Entry{Name=H.T("nests"),Count=f.Nests});
             if(f.Geysers>0)spawners.Add(new FarmStatsSnapshot.Entry{Name=H.T("geysers"),Count=f.Geysers});
@@ -421,3 +480,4 @@ namespace FarmChunkClient
         internal void Dispose(){map.Clear();assets.Clear();canvas?.Dispose();canvas=null;visible=false;rpc=null;world=null;}
     }
 }
+

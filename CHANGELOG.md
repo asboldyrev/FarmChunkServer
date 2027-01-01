@@ -1,3 +1,8 @@
+# 0.5.0 experimental
+- Accept one combined TAME+BREED sign, retaining the existing animal eligibility and independent simulation flags.
+- Add a backward-compatible optional production statistics extension for FARM sectors with grouped states, counts and readable quantities.
+- No changes to fuel, production rates, creature despawn rules or world-save schema.
+
 # 0.4.0 experimental
 - Add named, combinable TAME signs for persistent creatures whose vanilla taming timer has already started; normal feeding, timing and ownership remain unchanged.
 - Add read-only F2 taming progress, grouped by prefab and percentage, with backward-compatible optional RPC data and parser tests.
@@ -29,3 +34,4 @@
 - Remove Jotunn and custom pieces from build.
 - Attempt NuGet-only compilation.
 - No gameplay validation yet.
+
