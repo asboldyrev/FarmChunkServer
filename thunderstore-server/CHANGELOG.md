@@ -1,7 +1,7 @@
 ## 0.5.0 (experimental)
 - One `[TAME+BREED]` sign enables both existing animal modes.
 - Add optional grouped production statistics for FARM sectors, compatible with the original v1 RPC.
-- No changes to vanilla production or creature eligibility. In-game validation pending.
+- No changes to vanilla production or creature eligibility. The author reported successful in-game testing with the updated client.
 
 # 0.4.0 — First public server release (experimental)
 

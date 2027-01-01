@@ -6,9 +6,7 @@ Powered by [ValheimModCore](https://thunderstore.io/c/valheim/p/asboldyrev/Valhe
 
 **FarmChunkServer is optional.** The chunk HUD and world-space boundaries work without a modded server. Farm statistics and farm map pins require a compatible FarmChunkServer installation with statistics sharing enabled. The client does not load chunks, simulate farms or change server gameplay.
 
-Version 0.7.4 has been tested in-game by the author, including the shared UI, farm statistics, and the server's `[TAME]` mode. Screenshots below show the previous client release; the new shared component styling is similar.
-
-Version 0.8.0 is experimental and needs in-game validation.
+Version 0.8.0 adds production monitoring with FarmChunkServer 0.5.0 and simplifies the chunk HUD marker. The author reported successful in-game testing, including the final marker adjustment. Screenshots below show an earlier release; the new production section is not pictured.
 
 ## Farm statistics
 
@@ -74,9 +72,9 @@ Use the General section to change shared interface scale, density, opacity and l
 
 ## Compatibility and support
 
-Client-only BepInEx 5 plugin. No custom prefabs, additional game assets or mandatory server mod. The client does not modify world saves or farm simulation. Statistics are unavailable if the server does not support or allow the RPC. The author confirmed the 0.7.4 client interface and taming progress in game. Compatibility with every game version and third-party UI mod is not guaranteed.
+Client-only BepInEx 5 plugin. No custom prefabs, additional game assets or mandatory server mod. The client does not modify world saves or farm simulation. Statistics are unavailable if the server does not support or allow the RPC. The author confirmed the 0.8.0 update in game. Compatibility with every game version, station variant and third-party UI mod is not guaranteed.
 
-Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/experimental/farm-production-0.5.0) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
+Source and issues: [GitHub](https://github.com/asboldyrev/FarmChunkServer/tree/release/client-0.8.0) · [Report an issue](https://github.com/asboldyrev/FarmChunkServer/issues).
 
 MIT license. See LICENSE and THIRD-PARTY-NOTICES.md. Native UI is supplied by ValheimModCore; no copied third-party UI assets are included.
 

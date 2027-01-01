@@ -1,8 +1,8 @@
 {
   "name": "FarmChunkServer",
   "version_number": "0.5.0",
-  "website_url": "https://github.com/asboldyrev/FarmChunkServer/tree/experimental/farm-production-0.5.0",
-  "description": "Dedicated-server chunk loader for Valheim. Use ordinary signs to keep production, breeding, taming and selected spawners running while players are away. No client mod required. Experimental.",
+  "website_url": "https://github.com/asboldyrev/FarmChunkServer/tree/release/server-0.5.0",
+  "description": "Dedicated-server chunk loader for Valheim. Ordinary signs keep production, taming, breeding and selected spawners active. Supports combined animal signs and optional production statistics. No client mod required. Experimental.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"
   ]

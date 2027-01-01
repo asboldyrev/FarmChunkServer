@@ -1,7 +1,7 @@
 name: Build FarmChunkClient
 on:
   push:
-    branches: [experimental/client-0.7.4, release/client-0.7.4, experimental/farm-production-0.5.0]
+    branches: [experimental/client-0.7.4, release/client-0.7.4, experimental/farm-production-0.5.0, release/client-0.8.0]
     paths: ['client/**', 'tests/StatsParser/**', 'src/Core/TamingProgress.cs', 'src/Core/ProductionState.cs', 'src/Core/FarmSignCommand.cs', '.github/workflows/client.yml']
   workflow_dispatch:
 permissions:

@@ -1,9 +1,9 @@
 # FarmChunkServer 0.5.0 (experimental)
 Server-only BepInEx 5 mod, adapted from QuanChunkLoader (MIT; see notices). No custom prefabs or client mod required.
-0.1.2 was tested with production, boar breeding and greydwarf loot on a dedicated server. Basic `[TAME]` behavior and client taming progress were confirmed by the author in game on 24 December 2026. Other edge cases still require targeted testing.
+0.1.2 was tested with production, boar breeding and greydwarf loot on a dedicated server. Basic `[TAME]` behavior and client taming progress were confirmed by the author in game on 24 December 2026. The author reported successful in-game testing of FarmChunkServer 0.5.0 and FarmChunkClient 0.8.0 on 1 January 2027. Other edge cases still require targeted testing.
 
 ## Usage
-Ordinary signs with commands [FARM], [BREED], [TAME], [TAME+BREED], [SPAWNER]. One 64 m zone per sign; modes combine; MaxZones defaults to 4. SPAWNER only supports greydwarf nests and surtling geysers (Spawner_imp_respawn), within the original trigger range and same zone as the sign. Vanilla respawn and base checks are retained. Ambient spawning is not enabled remotely.
+Ordinary signs with commands `[FARM]`, `[BREED]`, `[TAME]`, `[TAME+BREED]` (also `[BREED+TAME]`), `[SPAWNER]`. One 64 m zone per sign; modes combine; MaxZones defaults to 4. SPAWNER only supports greydwarf nests and surtling geysers (Spawner_imp_respawn), within the original trigger range and same zone as the sign. Vanilla respawn and base checks are retained. Ambient spawning is not enabled remotely.
 
 ## Configuration
 Existing config keys remain for active settings. Old unused keys can remain in existing config files. Despawn protection defaults to false for new configs; explicitly set the old value to false to disable it on upgrade.
@@ -11,14 +11,20 @@ Summary level: Minimal (no periodic report), Normal (default), Detailed (per-zon
 Signs are discovered by startup scan, every 60 seconds by reconciliation, and on local Sign.Awake; known signs are checked every 10 seconds. New remote signs can take up to 60 seconds to discover.
 Empty-server window remains unchanged. No fuel or weather overrides.
 ## Build
-dotnet build src/FarmChunkServer.csproj -c Release
-Only distribute the DLL and license notices. Back up your world before testing. Do not mix multiple FarmChunkServer DLL versions.
+
+```sh
+dotnet restore src/FarmChunkServer.csproj --configfile src/NuGet.Config
+dotnet build src/FarmChunkServer.csproj -c Release --no-restore
+python3 thunderstore-server/package_mod.py
+```
+
+The server-only package is `thunderstore-server/dist/FarmChunkServer-0.5.0-Thunderstore.zip`. See [client build instructions](client/docs/BUILD.md) for FarmChunkClient. Release branches: [server 0.5.0](https://github.com/asboldyrev/FarmChunkServer/tree/release/server-0.5.0) and [client 0.8.0](https://github.com/asboldyrev/FarmChunkServer/tree/release/client-0.8.0). Only distribute the DLL and license notices, or the generated package. Back up your world before testing. Do not mix multiple FarmChunkServer DLL versions.
 
 ## Optional client integration (0.2.0)
 [FarmChunkClient](https://thunderstore.io/c/valheim/p/asboldyrev/FarmChunkClient/) may request read-only statistics from the connected dedicated server on opening F2. Direct peer RPC, protocol v1, no unsolicited messages to vanilla clients, requests throttled to one per 5 seconds per peer, cached snapshot for 5 seconds. All connected players may see farm sector coordinates when Client integration / Share farm statistics is true (default). False returns disabled without farm data. No changes to farm mechanics. Counts include persistent ZDOs, ground item stack units, creature prefabs and spawner presence (not proof of spawning). No pregnancy or hunger state yet. Both mods work independently. The author confirmed statistics and taming progress with FarmChunkClient 0.7.4; complete compatibility coverage remains pending.
 
 ## Farm names (0.3.0)
-Existing exact signs continue to work. Optional name after whitespace: `[BREED] Boars`, `[SPAWNER] Surtlings`, `[FARM] Workshop`. One name per sector; when multiple named signs disagree, lexicographically first name is used. Names are limited to 64 characters, control/markup characters stripped. Rename by editing the sign; remove the command to deactivate. RPC v1 statistics unchanged, with optional trailing encoded names field; old clients ignore it. No change to farm simulation or empty-server timer. No new extractor or crop features. Performance changes limited to avoiding a redundant classification in stats snapshot; profiling remains pending.
+Existing exact signs continue to work. Optional name after whitespace: `[BREED] Boars`, `[SPAWNER] Surtlings`, `[FARM] Workshop`. One name per sector; when multiple named signs disagree, lexicographically first name is used. Names are limited to 64 characters, control/markup characters stripped. Rename by editing the sign; remove the command to deactivate. RPC v1 statistics unchanged, with optional trailing encoded names field; old clients ignore it. No change to farm simulation or empty-server timer. No change to extractor or crop simulation. Performance changes limited to avoiding a redundant classification in stats snapshot; profiling remains pending.
 
 ## Autonomous taming (0.4.0 experimental)
 Add a normal sign `[TAME]` (or `[TAME] Asksvin taming`) inside the pen's sector. First feed each animal and stay until a successful vanilla taming tick (yellow hearts / saved progress); merely dropping food is not sufficient. Only persistent, untamed creatures with a Tameable prefab and a saved vanilla timer below that prefab's full taming duration qualify. No species whitelist, timer writes, artificial feeding, forced calm, fake player or forced despawn-flag changes. Vanilla hunger, alert, pathfinding, timing, ownership handoff and day/event-despawn rules still apply. The mode cannot recover animals that already disappeared. No remote ambient spawning is enabled. Other loaded object behavior is unchanged.
@@ -32,11 +38,9 @@ Basic sign operation and taming progress display have passed author testing. The
 - Test a TAME-only zone and then TAME + BREED; once tame, breeding must require BREED for unattended operation. Test night-spawned animals separately after their first tick and after dawn; no general despawn immunity is added. Test boundary crossings and normal player ownership transfer.
 - Check the old client against new server and new client against old server, F2 when no taming data exists, mixed icons, and groups with different percentages. Check server logs, frame time and unexpected creature losses. Back up the world before installing. Actual in-game behavior has not been validated by source changes or parser tests alone.
 
-
-
 ## Production statistics and combined animal sign (0.5.0 experimental)
 - `[TAME+BREED] Asksvin` (also `[BREED+TAME]`) activates the existing TAME and BREED flags in one sector. Already-started persistent wild animals continue taming; once each animal becomes tame, the existing breeding logic applies. Mixed groups are supported. Independent global simulation switches, single-mode signs, the vanilla first-tick requirement, names and sector limits remain unchanged.
 - FarmChunkClient 0.8.0 displays production only for sectors carrying FARM. Supported component families: Smelter (including mill, kiln, spinning wheel and other Smelter variants), Fermenter, Beehive, SapCollector and CookingStation. Group by actual prefab and status; count buildings rather than items. Show synchronized queue, fuel, stored/ready units and progress range when readable, not fabricated zeros. The detailed panel includes these amounts; compact shows building counts/statuses.
 - A server-owned live station is inspected read-only. Pending instances and unknown API/environment states are marked accordingly. Player-owned machines may report synchronized quantities but do not claim live operation based solely on a loaded input queue. Dropped output remains part of the ground items section.
 - The RPC keeps protocol v1 and its original six lines per farm plus the names and taming fields. A third optional trailing string carries production records (sector, base64 prefab, status, object count and optional quantities/range). Up to 32 groups per FARM sector, with an omitted count. Older clients ignore this field; newer clients hide production on older servers. Snapshot work shares the existing 5-second cache and sector loop; no additional world scan or simulation hooks.
-- Test both DLLs on a backed-up test server: combine new/old animal signs; check a mixed taming/breeding group, removal and rename; confirm FARM-only production, fuel/ore/roof/smoke, mill at different wind conditions, hive, barrel, sap and cooking states. Compare reported quantities with in-game hover text, including player-owned and pending objects, and check F2 refresh, scrolling and no-Field compatibility with earlier versions. API bindings, runtime state and performance still need real-game verification.
+- Test both DLLs on a backed-up test server: combine new/old animal signs; check a mixed taming/breeding group, removal and rename; confirm FARM-only production, fuel/ore/roof/smoke, mill at different wind conditions, hive, barrel, sap and cooking states. Compare reported quantities with in-game hover text, including player-owned and pending objects, and check F2 refresh, scrolling and compatibility when optional production data is absent. The author reported successful testing; the remaining edge cases, station variants and performance on large worlds are not comprehensively verified.

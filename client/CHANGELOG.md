@@ -1,12 +1,11 @@
 # Changelog
 
-## 0.8.0 — experimental
+## 0.8.0 — production monitoring
 
 - Always use the shared mod arrow in the chunk HUD; remove the redundant vanilla marker option, retaining marker size and camera direction.
-
 - Show production for FARM sectors, grouped by prefab and status, with optional detailed quantities and progress ranges.
 - Localize production status and use vanilla piece names/icons when available.
-- Preserve the existing optional protocol and previous server compatibility. Runtime testing is pending.
+- Preserve the existing optional protocol and previous server compatibility. The author reported successful in-game testing of the update and the final HUD arrow adjustment.
 
 ## 0.7.4 — public shared UI update
 

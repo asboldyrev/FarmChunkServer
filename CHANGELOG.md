@@ -2,6 +2,7 @@
 - Accept one combined TAME+BREED sign, retaining the existing animal eligibility and independent simulation flags.
 - Add a backward-compatible optional production statistics extension for FARM sectors with grouped states, counts and readable quantities.
 - No changes to fuel, production rates, creature despawn rules or world-save schema.
+- Author reported successful in-game testing of this update with FarmChunkClient 0.8.0.
 
 # 0.4.0 experimental
 - Add named, combinable TAME signs for persistent creatures whose vanilla taming timer has already started; normal feeding, timing and ownership remain unchanged.
